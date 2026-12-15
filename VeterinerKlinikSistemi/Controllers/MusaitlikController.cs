@@ -28,6 +28,69 @@ namespace VeterinerKlinikSistemi.Controllers
             new SelectListItem("Pazar", ((int)DayOfWeek.Sunday).ToString())
         };
 
+        private async Task DropdownlariDoldurAsync(int? seciliVeterinerId = null)
+        {
+            var veterinerListesi = await _baglam.Veterinerler
+                .Include(v => v.Klinik)
+                .OrderBy(v => v.AdSoyad)
+                .ToListAsync();
+
+            var secenekler = veterinerListesi.Select(v => new
+            {
+                v.Id,
+                Gorunum = v.Klinik != null
+                    ? $"{v.AdSoyad} ({v.Klinik.Ad}: {v.Klinik.AcilisSaati:hh\\:mm} - {v.Klinik.KapanisSaati:hh\\:mm})"
+                    : v.AdSoyad
+            });
+
+            ViewBag.Veterinerler = new SelectList(secenekler, "Id", "Gorunum", seciliVeterinerId);
+            ViewBag.Gunler = GunListesiGetir();
+        }
+
+        private async Task MusaitlikDogrulaAsync(VeterinerMusaitlik musaitlik, bool guncellemeMi)
+        {
+            if (musaitlik.BitisSaati <= musaitlik.BaslangicSaati)
+            {
+                ModelState.AddModelError(string.Empty, "Bitiş saati, başlangıç saatinden sonra olmalıdır.");
+                return;
+            }
+
+            var veteriner = await _baglam.Veterinerler
+                .Include(v => v.Klinik)
+                .FirstOrDefaultAsync(v => v.Id == musaitlik.VeterinerId);
+
+            if (veteriner == null)
+            {
+                ModelState.AddModelError(string.Empty, "Seçilen veteriner hekim bulunamadı.");
+                return;
+            }
+
+            if (veteriner.Klinik != null)
+            {
+                var acilis = veteriner.Klinik.AcilisSaati;
+                var kapanis = veteriner.Klinik.KapanisSaati;
+
+                if (musaitlik.BaslangicSaati < acilis || musaitlik.BitisSaati > kapanis)
+                {
+                    ModelState.AddModelError(string.Empty,
+                        $"Müsaitlik saatleri, '{veteriner.Klinik.Ad}' kliniğinin çalışma saatleri ({acilis:hh\\:mm} - {kapanis:hh\\:mm}) içinde olmalıdır.");
+                }
+            }
+
+            bool cakismaVar = await _baglam.VeterinerMusaitlikleri.AnyAsync(m =>
+                (!guncellemeMi || m.Id != musaitlik.Id) &&
+                m.VeterinerId == musaitlik.VeterinerId &&
+                m.Gun == musaitlik.Gun &&
+                m.BaslangicSaati < musaitlik.BitisSaati &&
+                musaitlik.BaslangicSaati < m.BitisSaati);
+
+            if (cakismaVar)
+            {
+                ModelState.AddModelError(string.Empty,
+                    "Bu veteriner için seçilen gün ve saat aralığında başka bir müsaitlik kaydıyla çakışma var.");
+            }
+        }
+
         public async Task<IActionResult> Index()
         {
             var musaitlikler = await _baglam.VeterinerMusaitlikleri
@@ -42,10 +105,9 @@ namespace VeterinerKlinikSistemi.Controllers
         }
 
         [HttpGet]
-        public IActionResult Ekle()
+        public async Task<IActionResult> Ekle()
         {
-            ViewBag.Veterinerler = new SelectList(_baglam.Veterinerler.ToList(), "Id", "AdSoyad");
-            ViewBag.Gunler = GunListesiGetir();
+            await DropdownlariDoldurAsync();
             return View();
         }
 
@@ -53,26 +115,11 @@ namespace VeterinerKlinikSistemi.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Ekle(VeterinerMusaitlik musaitlik)
         {
-            if (musaitlik.BitisSaati <= musaitlik.BaslangicSaati)
-            {
-                ModelState.AddModelError(string.Empty, "Bitiş saati, başlangıç saatinden sonra olmalıdır.");
-            }
-
-            bool cakismaVar = await _baglam.VeterinerMusaitlikleri.AnyAsync(m =>
-                m.VeterinerId == musaitlik.VeterinerId &&
-                m.Gun == musaitlik.Gun &&
-                m.BaslangicSaati < musaitlik.BitisSaati &&
-                musaitlik.BaslangicSaati < m.BitisSaati);
-
-            if (cakismaVar)
-            {
-                ModelState.AddModelError(string.Empty, "Bu veteriner için seçilen gün ve saat aralığında zaten bir müsaitlik kaydı var.");
-            }
+            await MusaitlikDogrulaAsync(musaitlik, guncellemeMi: false);
 
             if (!ModelState.IsValid)
             {
-                ViewBag.Veterinerler = new SelectList(_baglam.Veterinerler.ToList(), "Id", "AdSoyad", musaitlik.VeterinerId);
-                ViewBag.Gunler = GunListesiGetir();
+                await DropdownlariDoldurAsync(musaitlik.VeterinerId);
                 return View(musaitlik);
             }
 
@@ -88,8 +135,7 @@ namespace VeterinerKlinikSistemi.Controllers
             var musaitlik = await _baglam.VeterinerMusaitlikleri.FindAsync(id);
             if (musaitlik == null) return NotFound();
 
-            ViewBag.Veterinerler = new SelectList(_baglam.Veterinerler.ToList(), "Id", "AdSoyad", musaitlik.VeterinerId);
-            ViewBag.Gunler = GunListesiGetir();
+            await DropdownlariDoldurAsync(musaitlik.VeterinerId);
             return View(musaitlik);
         }
 
@@ -97,27 +143,11 @@ namespace VeterinerKlinikSistemi.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Duzenle(VeterinerMusaitlik musaitlik)
         {
-            if (musaitlik.BitisSaati <= musaitlik.BaslangicSaati)
-            {
-                ModelState.AddModelError(string.Empty, "Bitiş saati, başlangıç saatinden sonra olmalıdır.");
-            }
-
-            bool cakismaVar = await _baglam.VeterinerMusaitlikleri.AnyAsync(m =>
-                m.Id != musaitlik.Id &&
-                m.VeterinerId == musaitlik.VeterinerId &&
-                m.Gun == musaitlik.Gun &&
-                m.BaslangicSaati < musaitlik.BitisSaati &&
-                musaitlik.BaslangicSaati < m.BitisSaati);
-
-            if (cakismaVar)
-            {
-                ModelState.AddModelError(string.Empty, "Bu veteriner için seçilen gün ve saat aralığında başka bir müsaitlik kaydıyla çakışma var.");
-            }
+            await MusaitlikDogrulaAsync(musaitlik, guncellemeMi: true);
 
             if (!ModelState.IsValid)
             {
-                ViewBag.Veterinerler = new SelectList(_baglam.Veterinerler.ToList(), "Id", "AdSoyad", musaitlik.VeterinerId);
-                ViewBag.Gunler = GunListesiGetir();
+                await DropdownlariDoldurAsync(musaitlik.VeterinerId);
                 return View(musaitlik);
             }
 

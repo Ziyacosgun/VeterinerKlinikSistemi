@@ -20,8 +20,8 @@ namespace VeterinerKlinikSistemi.Veri
                 }
             }
 
-            // 2. Başlangıç Admin kullanıcısını oluştur
-            string adminEmail = "ziya.cosgun@sakarya.edu.tr"; 
+            // 2. Ödev isterine uygun Admin kullanıcısını oluştur (ogrencinumarasi@sakarya.edu.tr / sau)
+            string adminEmail = "b241200031@sakarya.edu.tr";
             var adminKullanici = await kullaniciYoneticisi.FindByEmailAsync(adminEmail);
 
             if (adminKullanici == null)

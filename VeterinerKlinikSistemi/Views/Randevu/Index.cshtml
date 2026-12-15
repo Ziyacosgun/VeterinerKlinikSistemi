@@ -33,6 +33,7 @@ else
                 <th>Hizmet</th>
                 <th>Ücret</th>
                 <th>Durum</th>
+                <th>Muayene Notu</th>
                 <th style="width: 120px;">İşlem</th>
             </tr>
         </thead>
@@ -60,6 +61,20 @@ else
                             case RandevuDurumu.Tamamlandi:
                                 <span class="badge bg-primary">Tamamlandı</span>
                                 break;
+                        }
+                    </td>
+                    <td>
+                        @if (!string.IsNullOrWhiteSpace(item.MuayeneNotu))
+                        {
+                            <span class="text-dark">@item.MuayeneNotu</span>
+                        }
+                        else if (item.Durum == RandevuDurumu.Tamamlandi)
+                        {
+                            <span class="text-muted fst-italic">Not girilmemiş</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
                         }
                     </td>
                     <td>

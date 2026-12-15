@@ -1,8 +1,260 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+﻿@model VeterinerKlinikSistemi.Models.AnaSayfaVitrinViewModel
+
+@{
+    ViewData["Title"] = "Ana Sayfa";
+
+    string GunTurkce(DayOfWeek gun) => gun switch
+    {
+        DayOfWeek.Monday => "Pazartesi",
+        DayOfWeek.Tuesday => "Salı",
+        DayOfWeek.Wednesday => "Çarşamba",
+        DayOfWeek.Thursday => "Perşembe",
+        DayOfWeek.Friday => "Cuma",
+        DayOfWeek.Saturday => "Cumartesi",
+        DayOfWeek.Sunday => "Pazar",
+        _ => gun.ToString()
+    };
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<!-- Hero Karşılama Alanı -->
+<div class="p-4 p-md-5 mb-4 rounded-3 bg-primary text-white shadow-sm">
+    <div class="row align-items-center">
+        <div class="col-lg-8">
+            <span class="badge bg-light text-primary mb-2 px-3 py-2 fw-semibold">Veteriner Kliniği Randevu & Hasta Takip Sistemi</span>
+            <h1 class="display-5 fw-bold mt-2">Evcil Dostlarınız İçin Modern ve Hızlı Sağlık Yönetimi</h1>
+            <p class="lead my-3 text-white-50">
+                Uzman veteriner hekimlerimizin müsaitlik saatlerini görüntüleyin, çakışma kontrollü online randevu oluşturun ve evcil hayvanlarınızın aşı takvimi ile muayene geçmişini tek yerden takip edin.
+            </p>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                @if (User.Identity != null && User.Identity.IsAuthenticated)
+                {
+                    if (User.IsInRole("Admin"))
+                    {
+                        <a asp-controller="Klinik" asp-action="Index" class="btn btn-light btn-lg fw-semibold text-primary">
+                            Yönetim Paneline Git
+                        </a>
+                    }
+                    else if (User.IsInRole("Veteriner"))
+                    {
+                        <a asp-controller="VeterinerPaneli" asp-action="Index" class="btn btn-light btn-lg fw-semibold text-primary">
+                            Veteriner Paneline Git
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Randevu" asp-action="Al" class="btn btn-light btn-lg fw-semibold text-primary">
+                            Hemen Randevu Al
+                        </a>
+                        <a asp-controller="EvcilHayvan" asp-action="Index" class="btn btn-outline-light btn-lg">
+                            Evcil Hayvanlarım
+                        </a>
+                    }
+                }
+                else
+                {
+                    <a asp-controller="Hesap" asp-action="Giris" class="btn btn-light btn-lg fw-semibold text-primary">
+                        Giriş Yap & Randevu Al
+                    </a>
+                    <a asp-controller="Hesap" asp-action="Kayit" class="btn btn-outline-light btn-lg">
+                        Üye Ol
+                    </a>
+                }
+            </div>
+        </div>
+        <div class="col-lg-4 mt-4 mt-lg-0">
+            <div class="bg-white text-dark rounded-3 p-4 shadow-sm">
+                <h5 class="fw-bold border-bottom pb-2 mb-3 text-primary">Sistem Özeti</h5>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted">Aktif Klinik</span>
+                    <span class="badge bg-primary rounded-pill fs-6">@Model.Klinikler.Count</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted">Uzman Veteriner Hekim</span>
+                    <span class="badge bg-success rounded-pill fs-6">@Model.Veterinerler.Count</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted">Sunulan Hizmet Türü</span>
+                    <span class="badge bg-info text-dark rounded-pill fs-6">@Model.Hizmetler.Count</span>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
+
+<!-- Kliniklerimiz Bölümü -->
+<section class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="h4 fw-bold mb-0">Kliniklerimiz</h2>
+            <small class="text-muted">Sistemde kayıtlı aktif veteriner klinikleri</small>
+        </div>
+    </div>
+
+    @if (!Model.Klinikler.Any())
+    {
+        <div class="alert alert-light border">Henüz kayıtlı klinik bulunmamaktadır.</div>
+    }
+    else
+    {
+        <div class="row row-cols-1 row-cols-md-3 g-4">
+            @foreach (var klinik in Model.Klinikler)
+            {
+                var klinikHizmetSayisi = Model.Hizmetler.Count(h => h.KlinikId == klinik.Id);
+                <div class="col">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="card-title fw-bold text-primary mb-0">@klinik.Ad</h5>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">Aktif</span>
+                            </div>
+                            <p class="card-text text-muted small mb-3">
+                                Modern muayene ekipmanları, aşı takibi ve uzman hekim kadrosu ile hizmet vermektedir.
+                            </p>
+                        </div>
+                        <div class="card-footer bg-light border-0 d-flex justify-content-between small text-muted">
+                            <span><strong>@klinik.Veterinerler.Count</strong> Hekim</span>
+                            <span><strong>@klinikHizmetSayisi</strong> Hizmet</span>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+<!-- Hizmetlerimiz Bölümü -->
+<section class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="h4 fw-bold mb-0">Hizmetlerimiz & Ücret Tarifesi</h2>
+            <small class="text-muted">Kliniklerimizde sunulan muayene, aşı ve bakım hizmetleri</small>
+        </div>
+    </div>
+
+    @if (!Model.Hizmetler.Any())
+    {
+        <div class="alert alert-light border">Henüz tanımlanmış hizmet bulunmamaktadır.</div>
+    }
+    else
+    {
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+            @foreach (var hizmet in Model.Hizmetler)
+            {
+                <div class="col">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="card-title fw-bold mb-0">@hizmet.Ad</h5>
+                                <span class="badge bg-primary fs-6">@hizmet.Ucret.ToString("N2") ₺</span>
+                            </div>
+                            <div class="mb-2">
+                                <span class="badge bg-light text-dark border">@(hizmet.Klinik?.Ad ?? "Klinik")</span>
+                                <span class="badge bg-warning-subtle text-dark border ms-1">@hizmet.SureDakika dk</span>
+                            </div>
+                            <p class="card-text text-muted small flex-grow-1">
+                                @(string.IsNullOrWhiteSpace(hizmet.Aciklama) ? "Uzman veteriner hekimlerimiz tarafından standart klinik protokollerine uygun şekilde uygulanır." : hizmet.Aciklama)
+                            </p>
+                            @if (User.Identity != null && User.Identity.IsAuthenticated && User.IsInRole("Uye"))
+                            {
+                                <a asp-controller="Randevu" asp-action="Al" class="btn btn-sm btn-outline-primary mt-2">
+                                    Bu Hizmet İçin Randevu Al
+                                </a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+<!-- Uzman Veteriner Hekimlerimiz Bölümü -->
+<section class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="h4 fw-bold mb-0">Uzman Veteriner Hekimlerimiz</h2>
+            <small class="text-muted">Hekimlerimizin uzmanlık alanları, verdikleri hizmetler ve çalışma saatleri</small>
+        </div>
+    </div>
+
+    @if (!Model.Veterinerler.Any())
+    {
+        <div class="alert alert-light border">Henüz kayıtlı veteriner hekim bulunmamaktadır.</div>
+    }
+    else
+    {
+        <div class="row row-cols-1 row-cols-md-2 g-4">
+            @foreach (var vet in Model.Veterinerler)
+            {
+                <div class="col">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <h5 class="card-title fw-bold mb-1">@vet.AdSoyad</h5>
+                                    <span class="badge bg-info text-dark">@vet.UzmanlikAlani</span>
+                                </div>
+                                <span class="badge bg-secondary-subtle text-secondary border">@(vet.Klinik?.Ad ?? "Klinik")</span>
+                            </div>
+
+                            <div class="mt-3">
+                                <div class="small fw-semibold text-muted mb-1">Verdiği Hizmetler:</div>
+                                @if (vet.Hizmetler.Any())
+                                {
+                                    <div class="d-flex flex-wrap gap-1">
+                                        @foreach (var h in vet.Hizmetler)
+                                        {
+                                            <span class="badge bg-light text-dark border">@h.Ad</span>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">Hizmet tanımlanmamış</span>
+                                }
+                            </div>
+
+                            <div class="mt-3">
+                                <div class="small fw-semibold text-muted mb-1">Çalışma Gün ve Saatleri:</div>
+                                @if (vet.Musaitlikler.Any())
+                                {
+                                    <ul class="list-unstyled small mb-0">
+                                        @foreach (var m in vet.Musaitlikler.OrderBy(x => x.Gun).ThenBy(x => x.BaslangicSaati))
+                                        {
+                                            <li class="text-muted">
+                                                <span class="fw-semibold text-dark">@GunTurkce(m.Gun):</span>
+                                                @m.BaslangicSaati.ToString(@"hh\:mm") - @m.BitisSaati.ToString(@"hh\:mm")
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">Çalışma saati tanımlanmamış</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+<!-- REST API ve Yapay Zekâ (MCP) Bilgi Kartı -->
+<section class="mb-4">
+    <div class="card border-0 bg-light shadow-sm">
+        <div class="card-body p-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+            <div>
+                <h5 class="fw-bold mb-1">REST API & Yapay Zekâ (MCP) Entegrasyonu</h5>
+                <p class="text-muted small mb-0">
+                    Sistemimiz dış servisler için JSON tabanlı REST API uçları ve yapay zekâ asistanlarının doğrudan randevu ve aşı takvimi sorgulayabileceği Model Context Protocol (MCP) sunucusu barındırır.
+                </p>
+            </div>
+            <div class="d-flex gap-2 flex-shrink-0">
+                <a href="/api/veterinerler" target="_blank" class="btn btn-sm btn-outline-dark">REST API Örneği</a>
+                <a href="/api/raporlar/hizmet-ciro" target="_blank" class="btn btn-sm btn-outline-primary">Ciro Raporu API</a>
+            </div>
+        </div>
+    </div>
+</section>
