@@ -186,6 +186,9 @@ namespace VeterinerKlinikSistemi.Migrations
                     b.Property<int>("EvcilHayvanId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("RandevuId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("SonrakiDozTarihi")
                         .HasColumnType("datetime2");
 
@@ -195,6 +198,8 @@ namespace VeterinerKlinikSistemi.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("EvcilHayvanId");
+
+                    b.HasIndex("RandevuId");
 
                     b.ToTable("AsiKayitlari");
                 });
@@ -555,7 +560,13 @@ namespace VeterinerKlinikSistemi.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("VeterinerKlinikSistemi.Models.Randevu", "Randevu")
+                        .WithMany()
+                        .HasForeignKey("RandevuId");
+
                     b.Navigation("EvcilHayvan");
+
+                    b.Navigation("Randevu");
                 });
 
             modelBuilder.Entity("VeterinerKlinikSistemi.Models.EvcilHayvan", b =>

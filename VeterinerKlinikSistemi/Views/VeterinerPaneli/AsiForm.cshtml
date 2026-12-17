@@ -1,0 +1,48 @@
+﻿@model AsiFormViewModel
+@{
+    var islem = Model.AsiId.HasValue ? "AsiDuzenle" : "AsiEkle";
+    ViewData["Title"] = Model.AsiId.HasValue ? "Aşı kaydını düzenle" : "Yeni aşı kaydı";
+}
+<div class="col-lg-6 mx-auto">
+    <h2>@ViewData["Title"]</h2>
+    <p>Hasta: <strong>@ViewBag.HayvanAdi</strong> · Randevu #@Model.RandevuId</p>
+    <form asp-action="@islem" method="post" class="card card-body">
+        <input type="hidden" asp-for="RandevuId" />
+        <input type="hidden" asp-for="AsiId" />
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <label asp-for="AsiAdi" class="form-label"></label>
+        <input asp-for="AsiAdi" class="form-control" required maxlength="100" />
+        <span asp-validation-for="AsiAdi" class="text-danger"></span>
+        <label asp-for="YapildigiTarih" class="form-label mt-3"></label>
+        <input asp-for="YapildigiTarih" type="date" asp-format="{0:yyyy-MM-dd}"
+               max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" required />
+        <span asp-validation-for="YapildigiTarih" class="text-danger"></span>
+        <label asp-for="SonrakiDozTarihi" class="form-label mt-3"></label>
+        <input asp-for="SonrakiDozTarihi" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" />
+        <span asp-validation-for="SonrakiDozTarihi" class="text-danger"></span>
+        <div class="mt-4">
+            <button type="submit" class="btn btn-success">Kaydet</button>
+            <a asp-action="Muayene" asp-route-id="@Model.RandevuId" class="btn btn-outline-secondary">Vazgeç</a>
+        </div>
+    </form>
+</div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        const tarih = document.getElementById("YapildigiTarih");
+        const doz = document.getElementById("SonrakiDozTarihi");
+        if (tarih instanceof HTMLInputElement && doz instanceof HTMLInputElement) {
+            const dozSiniri = () => {
+                const gun = tarih.valueAsDate;
+                if (!gun) {
+                    doz.removeAttribute("min");
+                    return;
+                }
+                gun.setUTCDate(gun.getUTCDate() + 1);
+                doz.min = gun.toISOString().slice(0, 10);
+            };
+            tarih.addEventListener("input", dozSiniri);
+            dozSiniri();
+        }
+    </script>
+}

@@ -17,7 +17,12 @@ namespace VeterinerKlinikSistemi.Models
         [DataType(DataType.Date)]
         public DateTime? SonrakiDozTarihi { get; set; }
 
+        public int? RandevuId { get; set; }
+
+        public Randevu? Randevu { get; set; }
+
         public int EvcilHayvanId { get; set; }
+
         public EvcilHayvan? EvcilHayvan { get; set; }
     }
 }

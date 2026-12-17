@@ -22,6 +22,7 @@ namespace VeterinerKlinikSistemi.Controllers
         private async Task<Veteriner?> GirisYapanVeterineriGetirAsync()
         {
             var kullaniciId = _kullaniciYoneticisi.GetUserId(User);
+            if (string.IsNullOrEmpty(kullaniciId)) return null;
             return await _baglam.Veterinerler
                 .Include(v => v.Klinik)
                 .FirstOrDefaultAsync(v => v.KullaniciId == kullaniciId);
@@ -61,6 +62,8 @@ namespace VeterinerKlinikSistemi.Controllers
                 .FirstOrDefaultAsync(r => r.Id == id && r.VeterinerId == veteriner.Id);
 
             if (randevu == null) return NotFound();
+            if (randevu.Durum != RandevuDurumu.Bekliyor)
+                return BadRequest("Randevu durumu bu işlem için uygun değil.");
 
             randevu.Durum = RandevuDurumu.Onaylandi;
             await _baglam.SaveChangesAsync();
@@ -80,6 +83,8 @@ namespace VeterinerKlinikSistemi.Controllers
                 .FirstOrDefaultAsync(r => r.Id == id && r.VeterinerId == veteriner.Id);
 
             if (randevu == null) return NotFound();
+            if (randevu.Durum != RandevuDurumu.Bekliyor)
+                return BadRequest("Randevu durumu bu işlem için uygun değil.");
 
             randevu.Durum = RandevuDurumu.Reddedildi;
             await _baglam.SaveChangesAsync();
@@ -103,6 +108,9 @@ namespace VeterinerKlinikSistemi.Controllers
                 .FirstOrDefaultAsync(r => r.Id == id && r.VeterinerId == veteriner.Id);
 
             if (randevu == null) return NotFound();
+            if (randevu.Durum != RandevuDurumu.Onaylandi &&
+                randevu.Durum != RandevuDurumu.Tamamlandi)
+                return BadRequest("Randevu durumu bu işlem için uygun değil.");
 
             return View(randevu);
         }
@@ -118,6 +126,9 @@ namespace VeterinerKlinikSistemi.Controllers
                 .FirstOrDefaultAsync(r => r.Id == id && r.VeterinerId == veteriner.Id);
 
             if (randevu == null) return NotFound();
+            if (randevu.Durum != RandevuDurumu.Onaylandi &&
+                randevu.Durum != RandevuDurumu.Tamamlandi)
+                return BadRequest("Randevu durumu bu işlem için uygun değil.");
 
             randevu.MuayeneNotu = muayeneNotu;
             randevu.Durum = RandevuDurumu.Tamamlandi;
@@ -127,38 +138,124 @@ namespace VeterinerKlinikSistemi.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // Tüm aşı işlemlerinde randevuyu oturumdaki hekime göre doğrula.
+        private async Task<Randevu?> AsiRandevusuAsync(int randevuId)
+        {
+            var vet = await GirisYapanVeterineriGetirAsync();
+            if (vet == null) return null;
+
+            return await _baglam.Randevular
+                .Include(r => r.EvcilHayvan)
+                .FirstOrDefaultAsync(r => r.Id == randevuId &&
+                    r.VeterinerId == vet.Id &&
+                    (r.Durum == RandevuDurumu.Onaylandi ||
+                     r.Durum == RandevuDurumu.Tamamlandi));
+        }
+
+        private Task<AsiKaydi?> RandevununAsisiAsync(Randevu randevu, int asiId)
+        {
+            return _baglam.AsiKayitlari.FirstOrDefaultAsync(a =>
+                a.Id == asiId && a.RandevuId == randevu.Id &&
+                a.EvcilHayvanId == randevu.EvcilHayvanId);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> AsiEkle(int randevuId)
+        {
+            var randevu = await AsiRandevusuAsync(randevuId);
+            if (randevu == null) return NotFound();
+            ViewBag.HayvanAdi = randevu.EvcilHayvan?.Ad;
+            return View("AsiForm", new AsiFormViewModel
+            {
+                RandevuId = randevu.Id,
+                YapildigiTarih = DateTime.Today
+            });
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AsiEkle(int randevuId, string asiAdi, DateTime yapildigiTarih, DateTime? sonrakiDozTarihi)
+        public async Task<IActionResult> AsiEkle(AsiFormViewModel form)
         {
-            var veteriner = await GirisYapanVeterineriGetirAsync();
-            if (veteriner == null) return Forbid();
-
-            var randevu = await _baglam.Randevular
-                .Include(r => r.EvcilHayvan)
-                .FirstOrDefaultAsync(r => r.Id == randevuId && r.VeterinerId == veteriner.Id);
-
-            if (randevu == null || randevu.EvcilHayvan == null) return NotFound();
-
-            if (string.IsNullOrWhiteSpace(asiAdi))
+            var randevu = await AsiRandevusuAsync(form.RandevuId);
+            if (randevu == null) return NotFound();
+            if (form.AsiId.HasValue) return BadRequest();
+            if (!ModelState.IsValid)
             {
-                TempData["Hata"] = "Aşı adı boş bırakılamaz.";
-                return RedirectToAction(nameof(Muayene), new { id = randevuId });
+                ViewBag.HayvanAdi = randevu.EvcilHayvan?.Ad;
+                return View("AsiForm", form);
             }
 
-            var yeniAsi = new AsiKaydi
+            var asi = new AsiKaydi
             {
-                AsiAdi = asiAdi.Trim(),
-                YapildigiTarih = yapildigiTarih,
-                SonrakiDozTarihi = sonrakiDozTarihi,
-                EvcilHayvanId = randevu.EvcilHayvanId
+                EvcilHayvanId = randevu.EvcilHayvanId,
+                RandevuId = randevu.Id
             };
-
-            randevu.EvcilHayvan.AsiKayitlari.Add(yeniAsi);
+            AlanlariAktar(asi, form);
+            _baglam.AsiKayitlari.Add(asi);
             await _baglam.SaveChangesAsync();
+            TempData["Basari"] = "Aşı kaydı eklendi.";
+            return RedirectToAction(nameof(Muayene), new { id = randevu.Id });
+        }
 
-            TempData["Basari"] = $"{asiAdi} aşısı hastanın kaydına eklendi.";
-            return RedirectToAction(nameof(Muayene), new { id = randevuId });
+        [HttpGet]
+        public async Task<IActionResult> AsiDuzenle(int randevuId, int asiId)
+        {
+            var randevu = await AsiRandevusuAsync(randevuId);
+            if (randevu == null) return NotFound();
+            var asi = await RandevununAsisiAsync(randevu, asiId);
+            if (asi == null) return NotFound();
+
+            ViewBag.HayvanAdi = randevu.EvcilHayvan?.Ad;
+            return View("AsiForm", new AsiFormViewModel
+            {
+                RandevuId = randevu.Id,
+                AsiId = asi.Id,
+                AsiAdi = asi.AsiAdi,
+                YapildigiTarih = asi.YapildigiTarih,
+                SonrakiDozTarihi = asi.SonrakiDozTarihi
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AsiDuzenle(AsiFormViewModel form)
+        {
+            var randevu = await AsiRandevusuAsync(form.RandevuId);
+            if (randevu == null || form.AsiId == null) return NotFound();
+            var asi = await RandevununAsisiAsync(randevu, form.AsiId.Value);
+            if (asi == null) return NotFound();
+            if (!ModelState.IsValid)
+            {
+                ViewBag.HayvanAdi = randevu.EvcilHayvan?.Ad;
+                return View("AsiForm", form);
+            }
+
+            AlanlariAktar(asi, form);
+            await _baglam.SaveChangesAsync();
+            TempData["Basari"] = "Aşı kaydı güncellendi.";
+            return RedirectToAction(nameof(Muayene), new { id = randevu.Id });
+        }
+
+        private static void AlanlariAktar(AsiKaydi asi, AsiFormViewModel form)
+        {
+            asi.AsiAdi = form.AsiAdi.Trim();
+            asi.YapildigiTarih = form.YapildigiTarih!.Value.Date;
+            asi.SonrakiDozTarihi = form.SonrakiDozTarihi?.Date;
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AsiSil(int randevuId, int asiId)
+        {
+            var randevu = await AsiRandevusuAsync(randevuId);
+            if (randevu == null) return NotFound();
+            var asi = await RandevununAsisiAsync(randevu, asiId);
+            if (asi == null) return NotFound();
+
+            _baglam.AsiKayitlari.Remove(asi);
+            await _baglam.SaveChangesAsync();
+            TempData["Basari"] = "Aşı kaydı silindi.";
+            return RedirectToAction(nameof(Muayene), new { id = randevu.Id });
         }
     }
 }
