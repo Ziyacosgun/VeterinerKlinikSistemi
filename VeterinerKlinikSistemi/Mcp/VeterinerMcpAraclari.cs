@@ -75,7 +75,7 @@ namespace VeterinerKlinikSistemi.Mcp
                 return JsonSerializer.Serialize(new
                 {
                     basarili = false,
-                    mesaj = "Yetkilendirme hatası: X-Kullanici-Email başlığı ile geçerli bir üye hesabı belirtilmelidir."
+                    mesaj = "Kullanıcı kimliği doğrulanamadı. Geçerli bir MCP API anahtarı kullanınız."
                 }, _jsonAyarlari);
             }
 

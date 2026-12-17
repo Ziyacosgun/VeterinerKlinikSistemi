@@ -21,8 +21,11 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("McpYetkili", policy =>
     {
-        policy.AddAuthenticationSchemes(IdentityConstants.ApplicationScheme, "McpApiKey");
+        policy.AddAuthenticationSchemes("McpApiKey");
+
         policy.RequireAuthenticatedUser();
+
+        policy.RequireRole("Uye");
     });
 });
 

@@ -1,65 +1,159 @@
 ﻿using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
-using VeterinerKlinikSistemi.Veri;
+using VeterinerKlinikSistemi.Models;
 
 namespace VeterinerKlinikSistemi.Mcp
 {
-    public class McpApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
+    public class McpApiKeyAuthenticationHandler
+        : AuthenticationHandler<AuthenticationSchemeOptions>
     {
         private readonly IConfiguration _configuration;
-        private readonly VeritabaniBaglami _baglam;
+
+        private readonly UserManager<Kullanici>
+            _kullaniciYoneticisi;
 
         public McpApiKeyAuthenticationHandler(
             IOptionsMonitor<AuthenticationSchemeOptions> options,
             ILoggerFactory logger,
             UrlEncoder encoder,
             IConfiguration configuration,
-            VeritabaniBaglami baglam)
+            UserManager<Kullanici> kullaniciYoneticisi)
             : base(options, logger, encoder)
         {
             _configuration = configuration;
-            _baglam = baglam;
+            _kullaniciYoneticisi = kullaniciYoneticisi;
         }
 
-        protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+        protected override async Task<AuthenticateResult>
+            HandleAuthenticateAsync()
         {
-            if (!Request.Headers.TryGetValue("X-Mcp-Api-Key", out var gelenAnahtar))
+            // 1. API anahtarı gönderilmiş mi?
+            if (!Request.Headers.TryGetValue(
+                "X-Mcp-Api-Key", out var anahtarBasligi))
             {
                 return AuthenticateResult.NoResult();
             }
 
-            var beklenenAnahtar = _configuration["McpAyarlari:ApiKey"];
-            if (string.IsNullOrWhiteSpace(beklenenAnahtar) || gelenAnahtar != beklenenAnahtar)
+            // 2. Boş veya birden fazla anahtarı reddet.
+            if (anahtarBasligi.Count != 1 ||
+                string.IsNullOrWhiteSpace(anahtarBasligi[0]))
             {
-                return AuthenticateResult.Fail("Geçersiz MCP API Anahtarı.");
+                return AuthenticateResult.Fail(
+                    "Geçersiz MCP API anahtarı.");
             }
 
-            var claims = new List<Claim>
-            {
-                new Claim(ClaimTypes.Name, "McpClient")
-            };
+            var gelenAnahtar = anahtarBasligi[0]!;
 
-            // İstemci hangi üye adına işlem yapıyorsa sadece o kullanıcının Id'sini claim'e ekle
-            if (Request.Headers.TryGetValue("X-Kullanici-Email", out var emailHeader) &&
-                !string.IsNullOrWhiteSpace(emailHeader))
-            {
-                var email = emailHeader.ToString().Trim().ToLower();
-                var kullanici = await _baglam.Users
-                    .FirstOrDefaultAsync(u => u.Email != null && u.Email.ToLower() == email);
+            // 3. User Secrets içerisindeki kullanıcıları getir.
+            var kullanicilar = _configuration
+                .GetSection("McpAyarlari:Kullanicilar")
+                .GetChildren();
 
-                if (kullanici != null)
+            var gelenAnahtarBytes =
+                Encoding.UTF8.GetBytes(gelenAnahtar);
+
+            string? kullaniciId = null;
+
+            // 4. Anahtarın hangi kullanıcıya ait olduğunu bul.
+            foreach (var kayit in kullanicilar)
+            {
+                var kayitliAnahtar = kayit["ApiKey"];
+
+                if (string.IsNullOrWhiteSpace(kayitliAnahtar))
                 {
-                    claims.Add(new Claim(ClaimTypes.NameIdentifier, kullanici.Id));
-                    claims.Add(new Claim(ClaimTypes.Email, kullanici.Email!));
+                    continue;
+                }
+
+                var kayitliAnahtarBytes =
+                    Encoding.UTF8.GetBytes(kayitliAnahtar);
+
+                if (CryptographicOperations.FixedTimeEquals(
+                    gelenAnahtarBytes,
+                    kayitliAnahtarBytes))
+                {
+                    // Aynı anahtar iki hesaba atanmışsa reddet.
+                    if (kullaniciId != null ||
+                        string.IsNullOrWhiteSpace(
+                            kayit["KullaniciId"]))
+                    {
+                        return AuthenticateResult.Fail(
+                            "Geçersiz MCP kullanıcı ayarı.");
+                    }
+
+                    kullaniciId = kayit["KullaniciId"];
                 }
             }
 
-            var identity = new ClaimsIdentity(claims, Scheme.Name);
+            // 5. Anahtar hiçbir kullanıcıya ait değilse reddet.
+            if (string.IsNullOrWhiteSpace(kullaniciId))
+            {
+                return AuthenticateResult.Fail(
+                    "Geçersiz MCP API anahtarı.");
+            }
+
+            // 6. Kullanıcıyı Identity üzerinden doğrula.
+            var kullanici = await _kullaniciYoneticisi
+                .FindByIdAsync(kullaniciId);
+
+            if (kullanici == null)
+            {
+                return AuthenticateResult.Fail(
+                    "Kullanıcı doğrulanamadı.");
+            }
+
+            // 7. Kullanıcının üye rolünde olduğunu kontrol et.
+            if (!await _kullaniciYoneticisi
+                .IsInRoleAsync(kullanici, "Uye"))
+            {
+                return AuthenticateResult.Fail(
+                    "MCP erişim yetkisi bulunmamaktadır.");
+            }
+
+            // 8. Kilitlenmiş hesaplara izin verme.
+            if (await _kullaniciYoneticisi
+                .IsLockedOutAsync(kullanici))
+            {
+                return AuthenticateResult.Fail(
+                    "Kullanıcı hesabı kilitli.");
+            }
+
+            // 9. Doğrulanmış kullanıcı kimliğini oluştur.
+            var claims = new List<Claim>
+            {
+                new Claim(
+                    ClaimTypes.NameIdentifier,
+                    kullanici.Id),
+
+                new Claim(
+                    ClaimTypes.Name,
+                    kullanici.UserName ?? kullanici.Id),
+
+                new Claim(
+                    ClaimTypes.Role,
+                    "Uye")
+            };
+
+            if (!string.IsNullOrWhiteSpace(kullanici.Email))
+            {
+                claims.Add(new Claim(
+                    ClaimTypes.Email,
+                    kullanici.Email));
+            }
+
+            var identity = new ClaimsIdentity(
+                claims,
+                Scheme.Name);
+
             var principal = new ClaimsPrincipal(identity);
-            var ticket = new AuthenticationTicket(principal, Scheme.Name);
+
+            var ticket = new AuthenticationTicket(
+                principal,
+                Scheme.Name);
 
             return AuthenticateResult.Success(ticket);
         }
