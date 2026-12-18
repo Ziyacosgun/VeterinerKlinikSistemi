@@ -33,7 +33,7 @@ namespace VeterinerKlinikSistemi.Mcp
         [McpServerTool(Name = "veteriner_ve_hizmet_listesi")]
         [Description("Sistemdeki veteriner hekimleri, uzmanlık alanlarını ve verdikleri hizmetleri listeler.")]
         public async Task<string> VeterinerVeHizmetListesiAsync(
-            [Description("Opsiyonel uzmanlık alanı filtresi (örn: egzotik, cerrahi)")] string? uzmanlik = null)
+        [Description("Opsiyonel uzmanlık alanı filtresi (örn: egzotik, cerrahi)")] string uzmanlik = "")
         {
             var liste = await _klinikServisi.VeterinerleriGetirAsync(uzmanlik);
             return JsonSerializer.Serialize(liste, _jsonAyarlari);
@@ -45,7 +45,12 @@ namespace VeterinerKlinikSistemi.Mcp
             [Description("Hizmet ID numarası")] int hizmetId,
             [Description("Tarih (YYYY-AA-GG formatında, örn: 2026-12-20)")] string tarih)
         {
-            if (!DateTime.TryParse(tarih, out var parsedTarih))
+            if (!DateTime.TryParseExact(
+               tarih,
+               "yyyy-MM-dd",
+               System.Globalization.CultureInfo.InvariantCulture,
+               System.Globalization.DateTimeStyles.None,
+                out var parsedTarih))
             {
                 return JsonSerializer.Serialize(new { basarili = false, mesaj = "Geçersiz tarih formatı. YYYY-AA-GG kullanınız." }, _jsonAyarlari);
             }
@@ -106,7 +111,12 @@ namespace VeterinerKlinikSistemi.Mcp
                 }, _jsonAyarlari);
             }
 
-            if (!DateTime.TryParse(randevuTarihi, out var parsedTarih))
+            if (!DateTime.TryParseExact(
+                 randevuTarihi,
+                 "yyyy-MM-ddTHH:mm",
+                 System.Globalization.CultureInfo.InvariantCulture,
+                 System.Globalization.DateTimeStyles.None,
+                 out var parsedTarih))
             {
                 return JsonSerializer.Serialize(new
                 {

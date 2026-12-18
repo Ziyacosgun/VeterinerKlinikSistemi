@@ -335,10 +335,22 @@ namespace VeterinerKlinikSistemi.Services
             }
 
             var aranan = hayvanAdi.Trim().ToLower();
-            var hayvan = await _baglam.EvcilHayvanlar
-                .Include(e => e.AsiKayitlari)
-                .FirstOrDefaultAsync(e => e.SahipId == kullaniciId && e.Ad.ToLower().Contains(aranan));
 
+            var hayvanlar = await _baglam.EvcilHayvanlar
+                .Include(e => e.AsiKayitlari)
+                .Where(e => e.SahipId == kullaniciId
+                    && e.Ad.Trim().ToLower() == aranan)
+                .Take(2)
+                .ToListAsync();
+
+            if (hayvanlar.Count > 1)
+            {
+                return (false,
+                    "Hesabınızda aynı isimde birden fazla evcil hayvan bulunmaktadır.",
+                    null);
+            }
+
+            var hayvan = hayvanlar.FirstOrDefault();
             if (hayvan == null)
             {
                 return (false, $"Hesabınıza kayıtlı '{hayvanAdi}' isminde bir evcil hayvan bulunamadı.", null);

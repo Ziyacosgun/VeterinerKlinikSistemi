@@ -12,13 +12,13 @@ namespace VeterinerKlinikSistemi.Veri
         {
         }
 
-        public DbSet<Klinik> Klinikler { get; set; }
-        public DbSet<Hizmet> Hizmetler { get; set; }
-        public DbSet<Veteriner> Veterinerler { get; set; }
-        public DbSet<VeterinerMusaitlik> VeterinerMusaitlikleri { get; set; }
-        public DbSet<EvcilHayvan> EvcilHayvanlar { get; set; }
-        public DbSet<AsiKaydi> AsiKayitlari { get; set; }
-        public DbSet<Randevu> Randevular { get; set; }
+        public DbSet<Klinik> Klinikler => Set<Klinik>();
+        public DbSet<Hizmet> Hizmetler => Set<Hizmet>();
+        public DbSet<Veteriner> Veterinerler => Set<Veteriner>();
+        public DbSet<VeterinerMusaitlik> VeterinerMusaitlikleri => Set<VeterinerMusaitlik>();
+        public DbSet<EvcilHayvan> EvcilHayvanlar => Set<EvcilHayvan>();
+        public DbSet<AsiKaydi> AsiKayitlari => Set<AsiKaydi>();
+        public DbSet<Randevu> Randevular => Set<Randevu>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
