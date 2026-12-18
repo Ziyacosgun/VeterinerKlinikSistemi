@@ -1,14 +1,14 @@
-﻿@model VeterinerKlinikSistemi.Models.EvcilHayvan
+﻿@model VeterinerKlinikSistemi.DTOs.AsiTakvimiRaporDto
 @{
-    ViewData["Title"] = $"{Model.Ad} - Aşı Geçmişi";
+    ViewData["Title"] = $"{Model.EvcilHayvanAdi} - Aşı Geçmişi";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>@Model.Ad (@Model.Tur / @Model.Irk) - Aşı Geçmişi</h2>
+    <h2>@Model.EvcilHayvanAdi (@Model.Tur / @Model.Irk) - Aşı Geçmişi</h2>
     <a asp-action="Index" class="btn btn-secondary">Geri Dön</a>
 </div>
 
-@if (!Model.AsiKayitlari.Any())
+@if (!Model.GecmisAsilar.Any())
 {
     <div class="alert alert-info">Bu evcil hayvan için henüz kayıtlı bir aşı bulunmuyor.</div>
 }
@@ -23,7 +23,7 @@ else
             </tr>
         </thead>
         <tbody>
-            @foreach (var asi in Model.AsiKayitlari)
+            @foreach (var asi in Model.GecmisAsilar)
             {
                 <tr>
                     <td class="fw-semibold">@asi.AsiAdi</td>

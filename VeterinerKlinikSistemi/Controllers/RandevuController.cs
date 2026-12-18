@@ -9,7 +9,7 @@ using VeterinerKlinikSistemi.Veri;
 
 namespace VeterinerKlinikSistemi.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "Uye")]
     public class RandevuController : Controller
     {
         private readonly VeritabaniBaglami _baglam;
@@ -102,7 +102,6 @@ namespace VeterinerKlinikSistemi.Controllers
         }
 
         [HttpGet]
-        [Authorize(Roles = "Uye")]
         public async Task<IActionResult> Duzenle(int id)
         {
             var uye = _kullaniciYoneticisi.GetUserId(User);
@@ -124,7 +123,6 @@ namespace VeterinerKlinikSistemi.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "Uye")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Duzenle([FromRoute] int id, RandevuDuzenleViewModel form)
         {

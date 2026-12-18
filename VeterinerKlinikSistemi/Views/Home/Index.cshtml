@@ -40,7 +40,7 @@
                             Veteriner Paneline Git
                         </a>
                     }
-                    else
+                    else if (User.IsInRole("Uye"))
                     {
                         <a asp-controller="Randevu" asp-action="Al" class="btn btn-light btn-lg fw-semibold text-primary">
                             Hemen Randevu Al

@@ -47,7 +47,7 @@
                                 <a class="nav-link text-dark fw-semibold" asp-controller="VeterinerPaneli" asp-action="Index">Veteriner Paneli</a>
                             </li>
                         }
-                        else if (User.Identity != null && User.Identity.IsAuthenticated)
+                        else if (User.IsInRole("Uye"))
                         {
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-controller="EvcilHayvan" asp-action="Index">Evcil Hayvanlarım</a>
@@ -91,7 +91,10 @@
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            &copy; 2026 - VeterinerKlinikSistemi - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            &copy; @DateTime.Now.Year - Veteriner Klinik Sistemi -
+            <a asp-area="" asp-controller="Home" asp-action="Privacy">
+                Gizlilik ve Veri Güvenliği
+            </a>
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

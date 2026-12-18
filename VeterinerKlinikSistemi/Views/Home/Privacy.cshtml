@@ -1,6 +1,154 @@
 ﻿@{
-    ViewData["Title"] = "Privacy Policy";
+    ViewData["Title"] = "Gizlilik ve Veri Güvenliği";
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<div class="container py-4">
+
+    <div class="bg-primary text-white rounded-3 p-4 mb-4 shadow-sm">
+        <h2 class="fw-bold">Gizlilik ve Veri Güvenliği</h2>
+        <p class="mb-0">
+            Veteriner Kliniği Randevu ve Hasta Takip Sistemi
+        </p>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body p-4">
+            <h4 class="text-primary">1. Projenin Amacı</h4>
+            <p>
+                Bu uygulama, veteriner kliniklerinin randevu,
+                muayene ve aşı takip işlemlerini dijital ortamda
+                yönetebilmesi amacıyla geliştirilmiştir.
+            </p>
+            <p class="mb-0">
+                Sakarya Üniversitesi Web Programlama dersi
+                kapsamında eğitim amaçlı hazırlanmıştır.
+            </p>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body p-4">
+            <h4 class="text-primary">2. Sistemde Tutulan Bilgiler</h4>
+
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item">
+                    Kullanıcı adı, soyadı ve e-posta adresi
+                </li>
+                <li class="list-group-item">
+                    Evcil hayvanların adı, türü, ırkı,
+                    doğum tarihi ve kilosu
+                </li>
+                <li class="list-group-item">
+                    Randevu tarihleri ve hizmet bilgileri
+                </li>
+                <li class="list-group-item">
+                    Muayene notları ve aşı kayıtları
+                </li>
+                <li class="list-group-item">
+                    Klinik ve veteriner hekim bilgileri
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body p-4">
+            <h4 class="text-primary">3. Kullanıcı Yetkilendirmesi</h4>
+
+            <p>
+                Uygulamada rol tabanlı yetkilendirme
+                sistemi kullanılmaktadır.
+            </p>
+
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Kullanıcı Rolü</th>
+                            <th>Yetkileri</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Admin</td>
+                            <td>
+                                Klinik, hizmet, veteriner,
+                                müsaitlik ve raporlama yönetimi
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Veteriner</td>
+                            <td>
+                                Kendi randevularını yönetme,
+                                muayene ve aşı işlemleri
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Üye</td>
+                            <td>
+                                Kendi evcil hayvanlarını,
+                                randevularını ve aşı geçmişini yönetme
+                                ve görüntüleme
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body p-4">
+            <h4 class="text-primary">4. Veri Güvenliği</h4>
+
+            <p>
+                Kullanıcı kimlik doğrulama işlemleri
+                ASP.NET Core Identity ile gerçekleştirilmektedir.
+                Kullanıcı parolaları veritabanında özetlenmiş
+                biçimde saklanmaktadır.
+            </p>
+
+            <p class="mb-0">
+                Kullanıcıların erişebileceği kayıtlar,
+                rol ve kayıt sahipliği kontrolleriyle
+                sınırlandırılmaktadır.
+            </p>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body p-4">
+            <h4 class="text-primary">5. REST API ve Yapay Zekâ Entegrasyonu</h4>
+
+            <p>
+                Uygulama, REST API ve Model Context Protocol (MCP)
+                teknolojileri aracılığıyla veri sorgulama ve
+                randevu oluşturma işlemlerini desteklemektedir.
+            </p>
+
+            <p class="mb-0">
+                MCP bağlantıları API anahtarı ile korunmaktadır.
+                Evcil hayvanlara ilişkin işlemler, ilgili kullanıcı
+                hesabının yetkileri doğrultusunda gerçekleştirilmektedir.
+            </p>
+        </div>
+    </div>
+
+    <div class="alert alert-info">
+        <strong>Bilgilendirme</strong>
+        <p class="mb-0 mt-2">
+            Bu uygulama eğitim amaçlı geliştirilmiştir.
+            Test işlemlerinde örnek kullanıcı ve hayvan
+            bilgilerinin kullanılması önerilmektedir.
+        </p>
+    </div>
+
+    <div class="text-center">
+        <a asp-controller="Home"
+           asp-action="Index"
+           class="btn btn-primary px-4">
+            Ana Sayfaya Dön
+        </a>
+    </div>
+
+</div>

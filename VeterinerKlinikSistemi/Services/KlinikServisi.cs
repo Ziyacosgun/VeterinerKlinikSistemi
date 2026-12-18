@@ -392,6 +392,7 @@ namespace VeterinerKlinikSistemi.Services
                 EvcilHayvanId = hayvan.Id,
                 EvcilHayvanAdi = hayvan.Ad,
                 Tur = hayvan.Tur,
+                Irk = hayvan.Irk,
                 GecmisAsilar = gecmisAsilar,
                 YaklasanAsilar = yaklasanAsilar
             };

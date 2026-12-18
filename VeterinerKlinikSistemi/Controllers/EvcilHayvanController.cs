@@ -8,15 +8,19 @@ using VeterinerKlinikSistemi.Veri;
 
 namespace VeterinerKlinikSistemi.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "Uye")]
     public class EvcilHayvanController : Controller
     {
         private readonly VeritabaniBaglami _baglam;
         private readonly UserManager<Kullanici> _kullaniciYoneticisi;
 
-        public EvcilHayvanController(VeritabaniBaglami baglam, UserManager<Kullanici> kullaniciYoneticisi)
+        private readonly IKlinikServisi _klinikServisi;
+
+        public EvcilHayvanController(VeritabaniBaglami baglam, UserManager<Kullanici> kullaniciYoneticisi,
+            IKlinikServisi klinikServisi)
         {
             _baglam = baglam;
+            _klinikServisi = klinikServisi;
             _kullaniciYoneticisi = kullaniciYoneticisi;
         }
 
@@ -130,14 +134,9 @@ namespace VeterinerKlinikSistemi.Controllers
 
         public async Task<IActionResult> AsiGecmisi(int id)
         {
-            var kullaniciId = _kullaniciYoneticisi.GetUserId(User);
-            var hayvan = await _baglam.EvcilHayvanlar
-                .Include(e => e.AsiKayitlari.OrderByDescending(a => a.YapildigiTarih))
-                .FirstOrDefaultAsync(e => e.Id == id && e.SahipId == kullaniciId);
-
-            if (hayvan == null) return NotFound();
-
-            return View(hayvan);
+            var sonuc = await _klinikServisi.AsiTakvimiGetirByHayvanIdAsync(id, User);
+            if (!sonuc.Basarili || sonuc.Rapor == null) return NotFound();
+            return View(sonuc.Rapor);
         }
     }
 }
