@@ -49,11 +49,11 @@ namespace VeterinerKlinikSistemi.Controllers
 
         private async Task MusaitlikDogrulaAsync(VeterinerMusaitlik musaitlik, bool guncellemeMi)
         {
-            if (musaitlik.BitisSaati <= musaitlik.BaslangicSaati)
-            {
-                ModelState.AddModelError(string.Empty, "Bitiş saati, başlangıç saatinden sonra olmalıdır.");
-                return;
-            }
+            FormDogrulama.Saatler(ModelState, nameof(musaitlik.BaslangicSaati), musaitlik.BaslangicSaati,
+                nameof(musaitlik.BitisSaati), musaitlik.BitisSaati);
+            if (!ModelState.ContainsKey(nameof(musaitlik.Gun)) || !Enum.IsDefined(musaitlik.Gun))
+                ModelState.AddModelError(nameof(musaitlik.Gun), "Geçerli bir gün seçin.");
+            if (!ModelState.IsValid) return;
 
             var veteriner = await _baglam.Veterinerler
                 .Include(v => v.Klinik)
@@ -108,12 +108,15 @@ namespace VeterinerKlinikSistemi.Controllers
         public async Task<IActionResult> Ekle()
         {
             await DropdownlariDoldurAsync();
-            return View();
+            return View(new VeterinerMusaitlik
+            {
+                BaslangicSaati = TimeSpan.FromHours(9), BitisSaati = TimeSpan.FromHours(17)
+            });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Ekle(VeterinerMusaitlik musaitlik)
+        public async Task<IActionResult> Ekle([Bind("VeterinerId,Gun,BaslangicSaati,BitisSaati")] VeterinerMusaitlik musaitlik)
         {
             await MusaitlikDogrulaAsync(musaitlik, guncellemeMi: false);
 
@@ -141,7 +144,7 @@ namespace VeterinerKlinikSistemi.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Duzenle(VeterinerMusaitlik musaitlik)
+        public async Task<IActionResult> Duzenle([Bind("Id,VeterinerId,Gun,BaslangicSaati,BitisSaati")] VeterinerMusaitlik musaitlik)
         {
             await MusaitlikDogrulaAsync(musaitlik, guncellemeMi: true);
 

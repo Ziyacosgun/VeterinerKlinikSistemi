@@ -29,13 +29,16 @@ namespace VeterinerKlinikSistemi.Controllers
         public IActionResult Ekle()
         {
             ViewBag.Klinikler = new SelectList(_baglam.Klinikler.ToList(), "Id", "Ad");
-            return View();
+            return View(new Hizmet { SureDakika = 30 });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Ekle(Hizmet hizmet)
+        public async Task<IActionResult> Ekle([Bind("KlinikId,Ad,Aciklama,SureDakika,Ucret")] Hizmet hizmet)
         {
+            FormDogrulama.Ucret(ModelState, hizmet.Ucret);
+            if (!await _baglam.Klinikler.AnyAsync(k => k.Id == hizmet.KlinikId))
+                ModelState.AddModelError(nameof(hizmet.KlinikId), "Geçerli bir klinik seçin.");
             if (!ModelState.IsValid)
             {
                 ViewBag.Klinikler = new SelectList(_baglam.Klinikler.ToList(), "Id", "Ad", hizmet.KlinikId);
@@ -60,8 +63,11 @@ namespace VeterinerKlinikSistemi.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Duzenle(Hizmet hizmet)
+        public async Task<IActionResult> Duzenle([Bind("Id,KlinikId,Ad,Aciklama,SureDakika,Ucret")] Hizmet hizmet)
         {
+            FormDogrulama.Ucret(ModelState, hizmet.Ucret);
+            if (!await _baglam.Klinikler.AnyAsync(k => k.Id == hizmet.KlinikId))
+                ModelState.AddModelError(nameof(hizmet.KlinikId), "Geçerli bir klinik seçin.");
             if (!ModelState.IsValid)
             {
                 ViewBag.Klinikler = new SelectList(_baglam.Klinikler.ToList(), "Id", "Ad", hizmet.KlinikId);

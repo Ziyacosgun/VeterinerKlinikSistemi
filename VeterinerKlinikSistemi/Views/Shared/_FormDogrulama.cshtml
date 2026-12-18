@@ -1,0 +1,29 @@
+@* jQuery Validation yanında tarayıcının tarih, saat ve sayı kurallarını da çalıştır. *@
+<script>
+(() => {
+    for (const form of document.querySelectorAll("form[data-dogrula]")) {
+        if (!(form instanceof HTMLFormElement)) continue;
+        const ilk = form.querySelector("[data-baslangic]");
+        const son = form.querySelector("[data-bitis]");
+        const kontrol = () => {
+            if (ilk instanceof HTMLInputElement && son instanceof HTMLInputElement) {
+                son.setCustomValidity(son.valueAsNumber <= ilk.valueAsNumber
+                    ? "Bitiş saati başlangıç saatinden sonra olmalıdır." : "");
+            }
+            for (const alan of form.querySelectorAll('input[required]:not([type="time"])')) {
+                if (alan instanceof HTMLInputElement) {
+                    alan.setCustomValidity(alan.value && !alan.value.trim()
+                        ? "Bu alan yalnızca boşluk içeremez." : "");
+                }
+            }
+        };
+        form.addEventListener("input", kontrol);
+        form.addEventListener("change", kontrol);
+        form.addEventListener("submit", event => {
+            kontrol();
+            if (!form.reportValidity()) event.preventDefault();
+        }, true);
+        kontrol();
+    }
+})();
+</script>

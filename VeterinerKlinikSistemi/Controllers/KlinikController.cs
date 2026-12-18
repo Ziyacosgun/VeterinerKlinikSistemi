@@ -25,13 +25,15 @@ namespace VeterinerKlinikSistemi.Controllers
         [HttpGet]
         public IActionResult Ekle()
         {
-            return View();
+            return View(new Klinik());
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Ekle(Klinik klinik)
+        public async Task<IActionResult> Ekle([Bind("Ad,Adres,Telefon,AcilisSaati,KapanisSaati")] Klinik klinik)
         {
+            FormDogrulama.Saatler(ModelState, nameof(klinik.AcilisSaati), klinik.AcilisSaati,
+                nameof(klinik.KapanisSaati), klinik.KapanisSaati);
             if (!ModelState.IsValid) return View(klinik);
 
             _baglam.Klinikler.Add(klinik);
@@ -51,8 +53,10 @@ namespace VeterinerKlinikSistemi.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Duzenle(Klinik klinik)
+        public async Task<IActionResult> Duzenle([Bind("Id,Ad,Adres,Telefon,AcilisSaati,KapanisSaati")] Klinik klinik)
         {
+            FormDogrulama.Saatler(ModelState, nameof(klinik.AcilisSaati), klinik.AcilisSaati,
+                nameof(klinik.KapanisSaati), klinik.KapanisSaati);
             if (!ModelState.IsValid) return View(klinik);
 
             _baglam.Klinikler.Update(klinik);

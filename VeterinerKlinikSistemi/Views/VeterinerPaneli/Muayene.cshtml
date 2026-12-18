@@ -37,8 +37,8 @@
                 <form asp-action="MuayeneTamamla" method="post">
                     <input type="hidden" name="id" value="@Model.Id" />
                     <div class="mb-3">
-                        <label for="muayeneNotu" class="form-label">Muayene Bulguları / Tedavi Notu</label>
-                        <textarea name="muayeneNotu" id="muayeneNotu" rows="5" class="form-control"
+                        <label for="muayeneNotu" class="form-label">Muayene Bulguları / Tedavi Notu (en fazla 1000 karakter)</label>
+                        <textarea name="muayeneNotu" id="muayeneNotu" maxlength="1000" rows="5" class="form-control"
                                   placeholder="Yapılan işlemler, reçete veya öneriler...">@Model.MuayeneNotu</textarea>
                     </div>
                     <button type="submit" class="btn btn-success w-100">Muayeneyi Tamamla ve Kaydet</button>
@@ -46,7 +46,8 @@
             </div>
         </div>
     </div>
-      <div class="col-md-6">
+
+    <div class="col-md-6">
         <div class="card">
             <div class="card-header d-flex align-items-center justify-content-between">
                 <strong>@Model.EvcilHayvan?.Ad • Aşı geçmişi</strong>
@@ -65,31 +66,31 @@
                             <tr><th>Aşı</th><th>Tarih</th><th>Sonraki doz</th><th>İşlemler</th></tr>
                         </thead>
                         <tbody>
-                            @foreach (var asi in Model.EvcilHayvan.AsiKayitlari)
-                            {
-                                <tr>
-                                    <td>@asi.AsiAdi</td>
-                                    <td>@asi.YapildigiTarih.ToString("dd.MM.yyyy")</td>
-                                    <td>@(asi.SonrakiDozTarihi?.ToString("dd.MM.yyyy") ?? "—")</td>
-                                    <td>
-                                        @if (asi.RandevuId == Model.Id)
-                                        {
-                                            <a asp-action="AsiDuzenle" asp-route-randevuId="@Model.Id"
-                                               asp-route-asiId="@asi.Id" class="btn btn-sm btn-outline-primary">Düzenle</a>
-                                            <form asp-action="AsiSil" method="post" class="d-inline"
-                                                  data-asi="@asi.AsiAdi">
-                                                <input type="hidden" name="randevuId" value="@Model.Id" />
-                                                <input type="hidden" name="asiId" value="@asi.Id" />
-                                                <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
-                                            </form>
-                                        }
-                                        else
-                                        {
-                                            <small class="text-muted">@(asi.RandevuId == null ? "Eski kayıt" : "Başka randevu")</small>
-                                        }
-                                    </td>
-                                </tr>
-                            }
+                        @foreach (var asi in Model.EvcilHayvan.AsiKayitlari)
+                        {
+                            <tr>
+                                <td>@asi.AsiAdi</td>
+                                <td>@asi.YapildigiTarih.ToString("dd.MM.yyyy")</td>
+                                <td>@(asi.SonrakiDozTarihi?.ToString("dd.MM.yyyy") ?? "—")</td>
+                                <td>
+                                    @if (asi.RandevuId == Model.Id)
+                                    {
+                                        <a asp-action="AsiDuzenle" asp-route-randevuId="@Model.Id"
+                                           asp-route-asiId="@asi.Id" class="btn btn-sm btn-outline-primary">Düzenle</a>
+                                        <form asp-action="AsiSil" method="post" class="d-inline"
+                                              data-asi="@asi.AsiAdi">
+                                            <input type="hidden" name="randevuId" value="@Model.Id" />
+                                            <input type="hidden" name="asiId" value="@asi.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <small class="text-muted">@(asi.RandevuId == null ? "Eski kayıt" : "Başka randevu")</small>
+                                    }
+                                </td>
+                            </tr>
+                        }
                         </tbody>
                     </table>
                 }

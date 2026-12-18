@@ -130,6 +130,13 @@ namespace VeterinerKlinikSistemi.Controllers
                 randevu.Durum != RandevuDurumu.Tamamlandi)
                 return BadRequest("Randevu durumu bu işlem için uygun değil.");
 
+            // Tarayıcı satır sonlarını CRLF olarak gönderebilir.
+            muayeneNotu = muayeneNotu?.ReplaceLineEndings("\n");
+            if (!ModelState.IsValid || !FormDogrulama.NotGecerli(muayeneNotu))
+            {
+                TempData["Hata"] = "Muayene notu en fazla 1000 karakter olabilir. Kayıt değişmedi.";
+                return RedirectToAction(nameof(Muayene), new { id });
+            }
             randevu.MuayeneNotu = muayeneNotu;
             randevu.Durum = RandevuDurumu.Tamamlandi;
             await _baglam.SaveChangesAsync();

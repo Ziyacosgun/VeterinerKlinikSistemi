@@ -38,7 +38,7 @@ namespace VeterinerKlinikSistemi.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Ekle(EvcilHayvan evcilHayvan)
+        public async Task<IActionResult> Ekle([Bind("Ad,Tur,Irk,DogumTarihi,Kilo,FotografUrl")] EvcilHayvan evcilHayvan)
         {
             var kullaniciId = _kullaniciYoneticisi.GetUserId(User);
             evcilHayvan.SahipId = kullaniciId!;
@@ -46,6 +46,7 @@ namespace VeterinerKlinikSistemi.Controllers
             // SahipId formdan değil oturumdan atandığı için doğrulamadan çıkarıyoruz
             ModelState.Remove(nameof(EvcilHayvan.SahipId));
 
+            FormDogrulama.Hayvan(ModelState, evcilHayvan);
             if (!ModelState.IsValid) return View(evcilHayvan);
 
             _baglam.EvcilHayvanlar.Add(evcilHayvan);
@@ -68,11 +69,12 @@ namespace VeterinerKlinikSistemi.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Duzenle(EvcilHayvan evcilHayvan)
+        public async Task<IActionResult> Duzenle([Bind("Id,Ad,Tur,Irk,DogumTarihi,Kilo,FotografUrl")] EvcilHayvan evcilHayvan)
         {
             var kullaniciId = _kullaniciYoneticisi.GetUserId(User);
             ModelState.Remove(nameof(EvcilHayvan.SahipId));
 
+            FormDogrulama.Hayvan(ModelState, evcilHayvan);
             if (!ModelState.IsValid) return View(evcilHayvan);
 
             var mevcut = await _baglam.EvcilHayvanlar

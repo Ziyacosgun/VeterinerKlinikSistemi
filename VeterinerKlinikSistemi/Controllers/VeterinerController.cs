@@ -40,55 +40,53 @@ namespace VeterinerKlinikSistemi.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Ekle(Veteriner veteriner, int[] secilenHizmetler, string? email, string? sifre)
+        public async Task<IActionResult> Ekle([Bind("AdSoyad,UzmanlikAlani,KlinikId")] Veteriner veteriner, int[] secilenHizmetler, string? email, string? sifre)
         {
-            if (!ModelState.IsValid)
+            email = email?.Trim();
+            FormDogrulama.Hesap(ModelState, email, sifre);
+            await KlinikDogrulaAsync(veteriner.KlinikId);
+            if (!ModelState.IsValid) return EkleFormu(veteriner, secilenHizmetler, email);
+
+            var hesap = new Kullanici
             {
-                ViewBag.Klinikler = new SelectList(_baglam.Klinikler.ToList(), "Id", "Ad", veteriner.KlinikId);
-                ViewBag.Hizmetler = _baglam.Hizmetler.ToList();
-                return View(veteriner);
-            }
-
-            // E-posta ve şifre girildiyse Veteriner rolüyle kullanıcı hesabı oluştur
-            if (!string.IsNullOrWhiteSpace(email) && !string.IsNullOrWhiteSpace(sifre))
+                UserName = email, Email = email, AdSoyad = veteriner.AdSoyad, EmailConfirmed = true
+            };
+            // Hesap, rol ve hekim profili birlikte kaydedilir.
+            await using var islem = await _baglam.Database.BeginTransactionAsync();
+            var sonuc = await _kullaniciYoneticisi.CreateAsync(hesap, sifre!);
+            if (sonuc.Succeeded)
+                sonuc = await _kullaniciYoneticisi.AddToRoleAsync(hesap, "Veteriner");
+            if (!sonuc.Succeeded)
             {
-                var yeniKullanici = new Kullanici
-                {
-                    UserName = email,
-                    Email = email,
-                    AdSoyad = veteriner.AdSoyad,
-                    EmailConfirmed = true
-                };
-
-                var sonuc = await _kullaniciYoneticisi.CreateAsync(yeniKullanici, sifre);
-                if (!sonuc.Succeeded)
-                {
-                    foreach (var hata in sonuc.Errors)
-                    {
-                        ModelState.AddModelError(string.Empty, hata.Description);
-                    }
-                    ViewBag.Klinikler = new SelectList(_baglam.Klinikler.ToList(), "Id", "Ad", veteriner.KlinikId);
-                    ViewBag.Hizmetler = _baglam.Hizmetler.ToList();
-                    return View(veteriner);
-                }
-
-                await _kullaniciYoneticisi.AddToRoleAsync(yeniKullanici, "Veteriner");
-                veteriner.KullaniciId = yeniKullanici.Id;
+                foreach (var hata in sonuc.Errors)
+                    ModelState.AddModelError("", hata.Description);
+                return EkleFormu(veteriner, secilenHizmetler, email);
             }
-
-            // Seçilen hizmetleri ekle
-            if (secilenHizmetler != null && secilenHizmetler.Length > 0)
-            {
-                var hizmetler = await _baglam.Hizmetler
-                    .Where(h => secilenHizmetler.Contains(h.Id))
-                    .ToListAsync();
-                veteriner.Hizmetler = hizmetler;
-            }
+            veteriner.KullaniciId = hesap.Id;
+            if (secilenHizmetler is { Length: > 0 })
+                veteriner.Hizmetler = await _baglam.Hizmetler
+                    .Where(h => secilenHizmetler.Contains(h.Id)).ToListAsync();
 
             _baglam.Veterinerler.Add(veteriner);
             await _baglam.SaveChangesAsync();
+            await islem.CommitAsync();
             TempData["Basari"] = "Veteriner başarıyla eklendi.";
             return RedirectToAction(nameof(Index));
+        }
+
+        private IActionResult EkleFormu(Veteriner veteriner, int[]? secilen, string? email)
+        {
+            ViewBag.Email = email;
+            ViewBag.SecilenHizmetIds = secilen?.ToList() ?? new List<int>();
+            ViewBag.Klinikler = new SelectList(_baglam.Klinikler.ToList(), "Id", "Ad", veteriner.KlinikId);
+            ViewBag.Hizmetler = _baglam.Hizmetler.ToList();
+            return View("Ekle", veteriner);
+        }
+
+        private async Task KlinikDogrulaAsync(int id)
+        {
+            if (!await _baglam.Klinikler.AnyAsync(k => k.Id == id))
+                ModelState.AddModelError("KlinikId", "Geçerli bir klinik seçin.");
         }
 
         [HttpGet]
@@ -108,8 +106,9 @@ namespace VeterinerKlinikSistemi.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Duzenle(Veteriner veteriner, int[] secilenHizmetler)
+        public async Task<IActionResult> Duzenle([Bind("Id,AdSoyad,UzmanlikAlani,KlinikId")] Veteriner veteriner, int[] secilenHizmetler)
         {
+            await KlinikDogrulaAsync(veteriner.KlinikId);
             if (!ModelState.IsValid)
             {
                 ViewBag.Klinikler = new SelectList(_baglam.Klinikler.ToList(), "Id", "Ad", veteriner.KlinikId);

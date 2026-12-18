@@ -8,11 +8,11 @@
 
 <div class="row">
     <div class="col-md-6">
-        <form asp-action="Ekle" method="post">
+        <form data-dogrula asp-action="Ekle" method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
             <div class="mb-3">
                 <label asp-for="Ad" class="form-label">Klinik Adı</label>
-                <input asp-for="Ad" class="form-control" />
+                <input asp-for="Ad" required  class="form-control" />
                 <span asp-validation-for="Ad" class="text-danger"></span>
             </div>
             <div class="mb-3">
@@ -28,12 +28,12 @@
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label asp-for="AcilisSaati" class="form-label">Açılış Saati</label>
-                    <input asp-for="AcilisSaati" type="time" class="form-control" value="09:00" />
+                    <input asp-for="AcilisSaati" required data-baslangic type="time" class="form-control" />
                     <span asp-validation-for="AcilisSaati" class="text-danger"></span>
                 </div>
                 <div class="col-md-6 mb-3">
                     <label asp-for="KapanisSaati" class="form-label">Kapanış Saati</label>
-                    <input asp-for="KapanisSaati" type="time" class="form-control" value="18:00" />
+                    <input asp-for="KapanisSaati" required data-bitis type="time" class="form-control" />
                     <span asp-validation-for="KapanisSaati" class="text-danger"></span>
                 </div>
             </div>
@@ -45,4 +45,5 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <partial name="_FormDogrulama" />
 }
