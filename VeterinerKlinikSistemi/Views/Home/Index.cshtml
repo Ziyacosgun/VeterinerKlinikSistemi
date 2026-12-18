@@ -253,7 +253,10 @@
             </div>
             <div class="d-flex gap-2 flex-shrink-0">
                 <a href="/api/veterinerler" target="_blank" class="btn btn-sm btn-outline-dark">REST API Örneği</a>
-                <a href="/api/raporlar/hizmet-ciro" target="_blank" class="btn btn-sm btn-outline-primary">Ciro Raporu API</a>
+                @if (User.IsInRole("Admin"))
+                {
+                    <a href="/api/raporlar/hizmet-ciro" target="_blank" class="btn btn-sm btn-outline-primary">Ciro Raporu API</a>
+                }
             </div>
         </div>
     </div>

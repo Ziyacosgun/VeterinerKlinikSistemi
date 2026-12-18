@@ -27,13 +27,13 @@ namespace VeterinerKlinikSistemi.DTOs
 
     public class RandevuOlusturApiDto
     {
-        [Required]
+        [Range(1, int.MaxValue, ErrorMessage = "ID pozitif olmalıdır.")]
         public int EvcilHayvanId { get; set; }
 
-        [Required]
+        [Range(1, int.MaxValue, ErrorMessage = "ID pozitif olmalıdır.")]
         public int HizmetId { get; set; }
 
-        [Required]
+        [Range(1, int.MaxValue, ErrorMessage = "ID pozitif olmalıdır.")]
         public int VeterinerId { get; set; }
 
         [Required]

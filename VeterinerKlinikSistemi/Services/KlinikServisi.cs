@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
 using VeterinerKlinikSistemi.DTOs;
 using VeterinerKlinikSistemi.Models;
 using VeterinerKlinikSistemi.Veri;
@@ -47,21 +48,21 @@ namespace VeterinerKlinikSistemi.Services
         }
 
         // 2. Belirli tarih ve hizmet için uygun hekim ve boş saat aralıklarını hesaplama
-        public async Task<(bool Basarili, string? HataMesaji, List<UygunSaatSlotDto> UygunSlotlar)> UygunSaatleriGetirAsync(int hizmetId, DateTime tarih)
+        public async Task<(bool Basarili, string? HataMesaji, List<UygunSaatSlotDto> UygunSlotlar, ServisHatasi Hata)> UygunSaatleriGetirAsync(int hizmetId, DateTime tarih)
         {
+            if (tarih.Date < DateTime.Today)
+            {
+                return (false, "Geçmiş bir tarih için uygun saat sorgulanamaz.", new List<UygunSaatSlotDto>(), ServisHatasi.GecersizIstek);
+            }
+
             var hizmet = await _baglam.Hizmetler.FindAsync(hizmetId);
             if (hizmet == null)
             {
-                return (false, "Belirtilen hizmet bulunamadı.", new List<UygunSaatSlotDto>());
-            }
-
-            if (tarih.Date < DateTime.Today)
-            {
-                return (false, "Geçmiş bir tarih için uygun saat sorgulanamaz.", new List<UygunSaatSlotDto>());
+                return (false, "Belirtilen hizmet bulunamadı.", new List<UygunSaatSlotDto>(), ServisHatasi.Bulunamadi);
             }
 
             if (hizmet.SureDakika < 5 || hizmet.SureDakika > 480)
-                return (false, "Geçersiz hizmet süresi.", new List<UygunSaatSlotDto>());
+                return (false, "Geçersiz hizmet süresi.", new List<UygunSaatSlotDto>(), ServisHatasi.GecersizIstek);
             var gun = tarih.DayOfWeek;
 
             var veterinerler = await _baglam.RandevuHekimleri()
@@ -132,27 +133,27 @@ namespace VeterinerKlinikSistemi.Services
                 }
             }
 
-            return (true, null, uygunSlotlar);
+            return (true, null, uygunSlotlar, ServisHatasi.Yok);
         }
 
         // MVC, REST ve MCP aynı kuralları kullanır. Oluşturma bir düzenleme ID'si kabul etmez.
-        public Task<(bool Basarili, string Mesaj, RandevuDto? Randevu)> RandevuOlusturAsync(
+        public Task<(bool Basarili, string Mesaj, RandevuDto? Randevu, ServisHatasi Hata)> RandevuOlusturAsync(
             string kullaniciId, int evcilHayvanId, int hizmetId, int veterinerId, DateTime randevuTarihi) =>
             RandevuKaydetAsync(null, kullaniciId, evcilHayvanId, hizmetId, veterinerId, randevuTarihi);
 
-        public Task<(bool Basarili, string Mesaj, RandevuDto? Randevu)> RandevuGuncelleAsync(
+        public Task<(bool Basarili, string Mesaj, RandevuDto? Randevu, ServisHatasi Hata)> RandevuGuncelleAsync(
             int randevuId, string kullaniciId, int evcilHayvanId, int hizmetId, int veterinerId, DateTime randevuTarihi) =>
             RandevuKaydetAsync(randevuId, kullaniciId, evcilHayvanId, hizmetId, veterinerId, randevuTarihi);
 
-        private async Task<(bool Basarili, string Mesaj, RandevuDto? Randevu)> RandevuKaydetAsync(
+        private async Task<(bool Basarili, string Mesaj, RandevuDto? Randevu, ServisHatasi Hata)> RandevuKaydetAsync(
             int? randevuId, string kullaniciId, int evcilHayvanId, int hizmetId, int veterinerId, DateTime randevuTarihi)
         {
             if (string.IsNullOrWhiteSpace(kullaniciId))
-                return (false, "Oturum doğrulanamadı.", null);
+                return (false, "Oturum doğrulanamadı.", null, ServisHatasi.OturumYok);
 
             if (randevuTarihi <= DateTime.Now)
             {
-                return (false, "Geçmiş bir tarih veya saat için randevu alamazsınız.", null);
+                return (false, "Geçmiş bir tarih veya saat için randevu alamazsınız.", null, ServisHatasi.GecersizIstek);
             }
 
             await using var islem = await _baglam.Database.BeginTransactionAsync(
@@ -165,20 +166,20 @@ namespace VeterinerKlinikSistemi.Services
                     r.Id == randevuId.Value && r.EvcilHayvan!.SahipId == kullaniciId &&
                     r.Durum == RandevuDurumu.Bekliyor);
                 if (mevcut == null)
-                    return (false, "Randevu bulunamadı veya artık düzenlenemiyor.", null);
+                    return (false, "Randevu bulunamadı veya artık düzenlenemiyor.", null, ServisHatasi.Bulunamadi);
             }
 
             var hayvan = await _baglam.EvcilHayvanlar
                 .FirstOrDefaultAsync(e => e.Id == evcilHayvanId && e.SahipId == kullaniciId);
             if (hayvan == null)
             {
-                return (false, "Geçersiz evcil hayvan seçimi veya bu hayvana erişim yetkiniz yok.", null);
+                return (false, "Geçersiz evcil hayvan seçimi veya bu hayvana erişim yetkiniz yok.", null, ServisHatasi.Bulunamadi);
             }
 
             var hizmet = await _baglam.Hizmetler.FindAsync(hizmetId);
             if (hizmet == null)
             {
-                return (false, "Geçersiz hizmet seçimi.", null);
+                return (false, "Geçersiz hizmet seçimi.", null, ServisHatasi.Bulunamadi);
             }
 
             var veteriner = await _baglam.RandevuHekimleri()
@@ -188,19 +189,19 @@ namespace VeterinerKlinikSistemi.Services
 
             if (veteriner == null)
             {
-                return (false, "Seçilen veteriner hekim bulunamadı.", null);
+                return (false, "Seçilen veteriner hekim bulunamadı.", null, ServisHatasi.Bulunamadi);
             }
 
             if (!veteriner.Hizmetler.Any(h => h.Id == hizmetId))
             {
-                return (false, $"{veteriner.AdSoyad} seçilen '{hizmet.Ad}' hizmetini vermemektedir.", null);
+                return (false, $"{veteriner.AdSoyad} seçilen '{hizmet.Ad}' hizmetini vermemektedir.", null, ServisHatasi.GecersizIstek);
             }
 
             if (veteriner.Klinik == null || veteriner.KlinikId != hizmet.KlinikId)
-                return (false, "Hekim ve hizmet aynı klinikte olmalıdır.", null);
+                return (false, "Hekim ve hizmet aynı klinikte olmalıdır.", null, ServisHatasi.GecersizIstek);
             if (hizmet.SureDakika < 5 || hizmet.SureDakika > 480 ||
                 randevuTarihi > DateTime.MaxValue.AddMinutes(-hizmet.SureDakika))
-                return (false, "Geçersiz tarih veya hizmet süresi.", null);
+                return (false, "Geçersiz tarih veya hizmet süresi.", null, ServisHatasi.GecersizIstek);
 
             var baslangic = randevuTarihi;
             var bitis = baslangic.AddMinutes(hizmet.SureDakika);
@@ -211,7 +212,7 @@ namespace VeterinerKlinikSistemi.Services
             if (bitis.Date != baslangic.Date ||
                 baslangicSaati < veteriner.Klinik.AcilisSaati ||
                 bitisSaati > veteriner.Klinik.KapanisSaati)
-                return (false, "Randevunun tamamı klinik saatleri içinde olmalıdır.", null);
+                return (false, "Randevunun tamamı klinik saatleri içinde olmalıdır.", null, ServisHatasi.GecersizIstek);
 
             bool musaitMi = await _baglam.VeterinerMusaitlikleri.AnyAsync(m =>
                 m.VeterinerId == veterinerId &&
@@ -221,7 +222,7 @@ namespace VeterinerKlinikSistemi.Services
 
             if (!musaitMi)
             {
-                return (false, "Seçilen veteriner bu gün ve saat aralığında çalışmamaktadır.", null);
+                return (false, "Seçilen veteriner bu gün ve saat aralığında çalışmamaktadır.", null, ServisHatasi.GecersizIstek);
             }
 
             var digerleri = _baglam.Randevular.Where(r =>
@@ -236,7 +237,7 @@ namespace VeterinerKlinikSistemi.Services
             if (cakisanRandevu != null)
             {
                 var doluAralik = $"{cakisanRandevu.RandevuTarihi:HH:mm} - {cakisanRandevu.RandevuTarihi.AddMinutes(cakisanRandevu.SureDakika):HH:mm}";
-                return (false, $"Çakışma tespit edildi: Hekimin {doluAralik} saatleri arasında başka bir randevusu bulunmaktadır.", null);
+                return (false, $"Çakışma tespit edildi: Hekimin {doluAralik} saatleri arasında başka bir randevusu bulunmaktadır.", null, ServisHatasi.Cakisma);
             }
 
             var kayit = mevcut ?? new Randevu { Durum = RandevuDurumu.Bekliyor };
@@ -263,19 +264,57 @@ namespace VeterinerKlinikSistemi.Services
                 Durum = kayit.Durum.ToString()
             };
 
-            return (true, randevuId.HasValue ? "Randevunuz güncellendi. Veteriner onayı bekleniyor." : "Randevunuz başarıyla oluşturuldu. Veteriner onayı bekleniyor.", dto);
+            return (true, randevuId.HasValue ? "Randevunuz güncellendi. Veteriner onayı bekleniyor." : "Randevunuz başarıyla oluşturuldu. Veteriner onayı bekleniyor.", dto, ServisHatasi.Yok);
+        }
+
+        // Kimlik ve roller yalnızca sunucudaki doğrulanmış oturumdan alınır.
+        public async Task<RandevuDto?> RandevuGetirAsync(int id, ClaimsPrincipal kullanici)
+        {
+            var uid = kullanici.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (kullanici.Identity?.IsAuthenticated != true || string.IsNullOrWhiteSpace(uid))
+                return null;
+
+            var sorgu = _baglam.Randevular.AsNoTracking().Where(r => r.Id == id);
+            if (!kullanici.IsInRole("Admin"))
+            {
+                bool uye = kullanici.IsInRole("Uye");
+                bool hekim = kullanici.IsInRole("Veteriner");
+                sorgu = sorgu.Where(r => (uye && r.EvcilHayvan!.SahipId == uid) ||
+                    (hekim && r.Veteriner!.KullaniciId == uid));
+            }
+
+            return await sorgu.Select(r => new RandevuDto
+            {
+                Id = r.Id,
+                EvcilHayvanAdi = r.EvcilHayvan!.Ad,
+                HizmetAdi = r.Hizmet!.Ad,
+                VeterinerAdi = r.Veteriner!.AdSoyad,
+                KlinikAdi = r.Veteriner!.Klinik!.Ad,
+                RandevuTarihi = r.RandevuTarihi,
+                SureDakika = r.SureDakika,
+                Ucret = r.Ucret,
+                Durum = r.Durum.ToString()
+            }).FirstOrDefaultAsync();
         }
 
         // 4. Hayvan ID'sine göre geçmiş ve yaklaşan aşı takvimi
-        public async Task<(bool Basarili, string? HataMesaji, AsiTakvimiRaporDto? Rapor)> AsiTakvimiGetirByHayvanIdAsync(int hayvanId, string? sahipId = null)
+        public async Task<(bool Basarili, string? HataMesaji, AsiTakvimiRaporDto? Rapor)> AsiTakvimiGetirByHayvanIdAsync(int hayvanId, ClaimsPrincipal kullanici)
         {
             var sorgu = _baglam.EvcilHayvanlar
                 .Include(e => e.AsiKayitlari)
                 .AsQueryable();
 
-            if (!string.IsNullOrEmpty(sahipId))
+            var uid = kullanici.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (kullanici.Identity?.IsAuthenticated != true || string.IsNullOrWhiteSpace(uid))
+                return (false, "Kullanıcı doğrulanamadı.", null);
+
+            if (!kullanici.IsInRole("Admin"))
             {
-                sorgu = sorgu.Where(e => e.SahipId == sahipId);
+                bool uye = kullanici.IsInRole("Uye");
+                bool hekim = kullanici.IsInRole("Veteriner");
+                sorgu = sorgu.Where(e => (uye && e.SahipId == uid) ||
+                    (hekim && e.Randevular.Any(r => r.Veteriner!.KullaniciId == uid &&
+                     (r.Durum == RandevuDurumu.Onaylandi || r.Durum == RandevuDurumu.Tamamlandi))));
             }
 
             var hayvan = await sorgu.FirstOrDefaultAsync(e => e.Id == hayvanId);
