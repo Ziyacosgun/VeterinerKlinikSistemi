@@ -101,6 +101,58 @@ namespace VeterinerKlinikSistemi.Controllers
             return View(randevu);
         }
 
+        [HttpGet]
+        [Authorize(Roles = "Uye")]
+        public async Task<IActionResult> Duzenle(int id)
+        {
+            var uye = _kullaniciYoneticisi.GetUserId(User);
+            if (string.IsNullOrEmpty(uye)) return Forbid();
+
+            var form = await _baglam.Randevular.AsNoTracking()
+                .Where(r => r.Id == id && r.EvcilHayvan!.SahipId == uye &&
+                            r.Durum == RandevuDurumu.Bekliyor)
+                .Select(r => new RandevuDuzenleViewModel
+                {
+                    EvcilHayvanId = r.EvcilHayvanId,
+                    HizmetId = r.HizmetId,
+                    VeterinerId = r.VeterinerId,
+                    RandevuTarihi = r.RandevuTarihi
+                }).FirstOrDefaultAsync();
+            if (form == null) return NotFound();
+
+            ViewBag.RandevuId = id;
+            await DropdownlariDoldur(uye, form.EvcilHayvanId, form.HizmetId, form.VeterinerId);
+            return View(form);
+        }
+
+        [HttpPost]
+        [Authorize(Roles = "Uye")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Duzenle([FromRoute] int id, RandevuDuzenleViewModel form)
+        {
+            var uye = _kullaniciYoneticisi.GetUserId(User);
+            if (string.IsNullOrEmpty(uye)) return Forbid();
+            if (!await _baglam.Randevular.AnyAsync(r => r.Id == id &&
+                r.EvcilHayvan!.SahipId == uye && r.Durum == RandevuDurumu.Bekliyor))
+                return NotFound();
+
+            if (ModelState.IsValid && form.RandevuTarihi.HasValue)
+            {
+                var sonuc = await _klinikServisi.RandevuGuncelleAsync(
+                    id, uye, form.EvcilHayvanId, form.HizmetId, form.VeterinerId,
+                    form.RandevuTarihi.Value);
+                if (sonuc.Basarili)
+                {
+                    TempData["Basari"] = sonuc.Mesaj;
+                    return RedirectToAction(nameof(Index));
+                }
+                ModelState.AddModelError("", sonuc.Mesaj);
+            }
+            ViewBag.RandevuId = id;
+            await DropdownlariDoldur(uye, form.EvcilHayvanId, form.HizmetId, form.VeterinerId);
+            return View(form);
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> IptalEt(int id)

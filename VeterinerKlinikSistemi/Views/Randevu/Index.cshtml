@@ -80,6 +80,11 @@ else
                     <td>
                         @if (item.Durum == RandevuDurumu.Bekliyor)
                         {
+                            @if (User.IsInRole("Uye"))
+                            {
+                                <a asp-action="Duzenle" asp-route-id="@item.Id"
+                                   class="btn btn-sm btn-outline-primary mb-1">Düzenle</a>
+                            }
                             <form asp-action="IptalEt" asp-route-id="@item.Id" method="post"
                                   onsubmit="return confirm('Randevuyu iptal etmek istediğinize emin misiniz?');">
                                 <button type="submit" class="btn btn-sm btn-danger">İptal Et</button>

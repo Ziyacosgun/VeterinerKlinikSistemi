@@ -1,0 +1,77 @@
+﻿@model RandevuDuzenleViewModel
+@{
+    ViewData["Title"] = "Randevuyu düzenle";
+}
+
+<h2>Randevuyu düzenle</h2>
+<p>Kaydettiğinizde seçilen hizmetin güncel ücreti ve süresi uygulanır. Randevu veteriner onayı beklemeye devam eder.</p>
+
+<div class="row">
+    <div class="col-md-6">
+        <form asp-action="Duzenle" asp-route-id="@ViewBag.RandevuId" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+                <label asp-for="EvcilHayvanId" class="form-label">Evcil Hayvan</label>
+                <select asp-for="EvcilHayvanId" asp-items="ViewBag.EvcilHayvanlar" class="form-select" required>
+                    <option value="">-- Evcil Hayvan Seçiniz --</option>
+                </select>
+                <span asp-validation-for="EvcilHayvanId" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="HizmetId" class="form-label">Hizmet</label>
+                <select asp-for="HizmetId" asp-items="ViewBag.Hizmetler" class="form-select" required id="hizmetSelect">
+                    <option value="">-- Hizmet Seçiniz --</option>
+                </select>
+                <span asp-validation-for="HizmetId" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="VeterinerId" class="form-label">Veteriner Hekim</label>
+                <select asp-for="VeterinerId" asp-items="ViewBag.Veterinerler" class="form-select" required id="veterinerSelect">
+                    <option value="">-- Önce Hizmet Seçiniz --</option>
+                </select>
+                <span asp-validation-for="VeterinerId" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="RandevuTarihi" class="form-label">Randevu Tarih ve Saati</label>
+                <input asp-for="RandevuTarihi" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" required class="form-control"
+                       min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" />
+                <span asp-validation-for="RandevuTarihi" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-success">Değişiklikleri kaydet</button>
+            <a asp-action="Index" class="btn btn-secondary">Vazgeç</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        const hizmet = document.getElementById("hizmetSelect");
+        const hekim = document.getElementById("veterinerSelect");
+        if (hizmet instanceof HTMLSelectElement && hekim instanceof HTMLSelectElement) {
+            let sira = 0;
+            hizmet.addEventListener("change", async () => {
+                const istek = ++sira;
+                const id = hizmet.value;
+                hekim.replaceChildren(new Option(id ? "Yükleniyor…" : "Önce hizmet seçin", ""));
+                if (!id) return;
+                try {
+                    const yanit = await fetch('@Url.Action("VeterinerleriGetir", "Randevu")?hizmetId=' + encodeURIComponent(id));
+                    if (!yanit.ok) throw new Error();
+                    const liste = await yanit.json();
+                    if (istek !== sira) return;
+                    if (!Array.isArray(liste)) throw new Error();
+                    hekim.replaceChildren(new Option(liste.length ? "Veteriner seçin" : "Uygun veteriner bulunamadı", ""));
+                    for (const v of liste) hekim.add(new Option(v.ad, String(v.id)));
+                } catch {
+                    if (istek === sira) hekim.replaceChildren(new Option("Liste alınamadı. Hizmeti tekrar seçin.", ""));
+                }
+            });
+        }
+    </script>
+}
