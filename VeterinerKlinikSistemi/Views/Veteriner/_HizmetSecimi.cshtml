@@ -1,0 +1,43 @@
+@{
+    var secilenler = ViewBag.SecilenHizmetIds as List<int> ?? new();
+    var hizmetler = ViewBag.Hizmetler as List<Hizmet> ?? new();
+}
+<fieldset class="mb-3">
+    <legend class="fs-6 fw-semibold">Verdiği hizmetler</legend>
+    <div class="border rounded p-2">
+        <small id="hizmetBilgi" class="text-muted" role="status">Önce klinik seçin.</small>
+        @foreach (var h in hizmetler)
+        {
+            <div class="form-check" data-klinik="@h.KlinikId" hidden>
+                <input type="checkbox" class="form-check-input" name="secilenHizmetler"
+                       value="@h.Id" id="hizmet_@h.Id" checked="@secilenler.Contains(h.Id)" disabled />
+                <label class="form-check-label" for="hizmet_@h.Id">@h.Ad (@h.SureDakika dk)</label>
+            </div>
+        }
+    </div>
+    <noscript>Hizmet seçimi için JavaScript'i etkinleştirin.<input type="hidden" name="jsKapali" value="1" /></noscript>
+</fieldset>
+<script>
+(() => {
+    const klinik = document.getElementById("KlinikId");
+    const bilgi = document.getElementById("hizmetBilgi");
+    if (!(klinik instanceof HTMLSelectElement) || !bilgi) return;
+    const yenile = () => {
+        let sayi = 0;
+        for (const satir of document.querySelectorAll("[data-klinik]")) {
+            if (!(satir instanceof HTMLElement)) continue;
+            const kutu = satir.querySelector("input");
+            if (!(kutu instanceof HTMLInputElement)) continue;
+            const uygun = satir.dataset.klinik === klinik.value;
+            satir.hidden = !uygun;
+            kutu.disabled = !uygun;
+            if (uygun) sayi++;
+        }
+        bilgi.hidden = sayi > 0;
+        bilgi.textContent = klinik.value ? "Bu kliniğe henüz hizmet eklenmemiş." : "Önce klinik seçin.";
+    };
+    klinik.addEventListener("change", yenile);
+    window.addEventListener("pageshow", yenile);
+    yenile();
+})();
+</script>

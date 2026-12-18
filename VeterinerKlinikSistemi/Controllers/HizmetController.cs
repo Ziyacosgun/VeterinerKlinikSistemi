@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using VeterinerKlinikSistemi.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -65,6 +66,13 @@ namespace VeterinerKlinikSistemi.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Duzenle([Bind("Id,KlinikId,Ad,Aciklama,SureDakika,Ucret")] Hizmet hizmet)
         {
+            await using var islem = await _baglam.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var eski = await _baglam.Hizmetler.AsNoTracking().FirstOrDefaultAsync(h => h.Id == hizmet.Id);
+            if (eski == null) return NotFound();
+            if (eski.KlinikId != hizmet.KlinikId &&
+                (await _baglam.Veterinerler.AnyAsync(v => v.Hizmetler.Any(h => h.Id == hizmet.Id)) ||
+                 await _baglam.Randevular.AnyAsync(r => r.HizmetId == hizmet.Id)))
+                ModelState.AddModelError("KlinikId", "Hekime atanmış veya randevuda kullanılmış hizmetin kliniği değiştirilemez.");
             FormDogrulama.Ucret(ModelState, hizmet.Ucret);
             if (!await _baglam.Klinikler.AnyAsync(k => k.Id == hizmet.KlinikId))
                 ModelState.AddModelError(nameof(hizmet.KlinikId), "Geçerli bir klinik seçin.");
@@ -76,6 +84,7 @@ namespace VeterinerKlinikSistemi.Controllers
 
             _baglam.Hizmetler.Update(hizmet);
             await _baglam.SaveChangesAsync();
+            await islem.CommitAsync();
             TempData["Basari"] = "Hizmet bilgileri güncellendi.";
             return RedirectToAction(nameof(Index));
         }
@@ -84,11 +93,28 @@ namespace VeterinerKlinikSistemi.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Sil(int id)
         {
+            await using var islem = await _baglam.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var hizmet = await _baglam.Hizmetler.FindAsync(id);
             if (hizmet == null) return NotFound();
 
-            _baglam.Hizmetler.Remove(hizmet);
-            await _baglam.SaveChangesAsync();
+            if (await _baglam.Randevular.AnyAsync(r => r.HizmetId == id) ||
+                await _baglam.Veterinerler.AnyAsync(v => v.Hizmetler.Any(h => h.Id == id)))
+            {
+                TempData["Hata"] = "Randevuda kullanılan veya bir hekime atanmış hizmet silinemez.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                _baglam.Hizmetler.Remove(hizmet);
+                await _baglam.SaveChangesAsync();
+                await islem.CommitAsync();
+            }
+            catch (DbUpdateException)
+            {
+                TempData["Hata"] = "Kayıt silinemedi. Bağlı kayıtları kontrol edip tekrar deneyin.";
+                return RedirectToAction(nameof(Index));
+            }
             TempData["Basari"] = "Hizmet silindi.";
             return RedirectToAction(nameof(Index));
         }

@@ -113,10 +113,8 @@ namespace VeterinerKlinikSistemi.Controllers
                             r.Durum == RandevuDurumu.Bekliyor)
                 .Select(r => new RandevuDuzenleViewModel
                 {
-                    EvcilHayvanId = r.EvcilHayvanId,
-                    HizmetId = r.HizmetId,
-                    VeterinerId = r.VeterinerId,
-                    RandevuTarihi = r.RandevuTarihi
+                    EvcilHayvanId = r.EvcilHayvanId, HizmetId = r.HizmetId,
+                    VeterinerId = r.VeterinerId, RandevuTarihi = r.RandevuTarihi
                 }).FirstOrDefaultAsync();
             if (form == null) return NotFound();
 
@@ -196,9 +194,7 @@ namespace VeterinerKlinikSistemi.Controllers
 
             if (secilenHizmet.HasValue)
             {
-                var veterinerler = await _baglam.Veterinerler
-                    .Where(v => v.Hizmetler.Any(h => h.Id == secilenHizmet.Value))
-                    .ToListAsync();
+                var veterinerler = await _klinikServisi.VeterinerleriGetirAsync(hizmetId: secilenHizmet.Value);
                 ViewBag.Veterinerler = new SelectList(veterinerler, "Id", "AdSoyad", secilenVet);
             }
             else

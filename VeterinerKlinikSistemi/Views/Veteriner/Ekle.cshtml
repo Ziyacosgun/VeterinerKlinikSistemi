@@ -1,8 +1,6 @@
 ﻿@model VeterinerKlinikSistemi.Models.Veteriner
 @{
     ViewData["Title"] = "Yeni Veteriner Ekle";
-    var secilenIds = ViewBag.SecilenHizmetIds as List<int> ?? new();
-    var hizmetler = ViewBag.Hizmetler as List<VeterinerKlinikSistemi.Models.Hizmet> ?? new();
 }
 
 <h2>Yeni Veteriner Ekle</h2>
@@ -30,25 +28,7 @@
                 <span asp-validation-for="UzmanlikAlani" class="text-danger"></span>
             </div>
 
-            <div class="mb-3">
-                <label class="form-label fw-semibold">Verdiği Hizmetler</label>
-                <div class="border rounded p-2">
-                    @if (!hizmetler.Any())
-                    {
-                        <small class="text-muted">Henüz tanımlı hizmet yok.</small>
-                    }
-                    else
-                    {
-                        @foreach (var hizmet in hizmetler)
-                        {
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="secilenHizmetler" value="@hizmet.Id" id="hizmet_@hizmet.Id" checked="@secilenIds.Contains(hizmet.Id)" />
-                                <label class="form-check-label" for="hizmet_@hizmet.Id">@hizmet.Ad (@hizmet.SureDakika dk)</label>
-                            </div>
-                        }
-                    }
-                </div>
-            </div>
+            <partial name="_HizmetSecimi" />
 
             <div class="card bg-light mb-3">
                 <div class="card-body">

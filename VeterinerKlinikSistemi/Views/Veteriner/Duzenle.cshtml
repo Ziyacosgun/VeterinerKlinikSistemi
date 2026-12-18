@@ -1,8 +1,6 @@
 ﻿@model VeterinerKlinikSistemi.Models.Veteriner
 @{
     ViewData["Title"] = "Veteriner Düzenle";
-    var hizmetler = ViewBag.Hizmetler as List<VeterinerKlinikSistemi.Models.Hizmet> ?? new();
-    var secilenIds = ViewBag.SecilenHizmetIds as List<int> ?? new();
 }
 
 <h2>Veteriner Düzenle</h2>
@@ -10,7 +8,7 @@
 
 <div class="row">
     <div class="col-md-6">
-        <form asp-action="Duzenle" method="post">
+        <form data-dogrula asp-action="Duzenle" method="post">
             <input type="hidden" asp-for="Id" />
             <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
             <div class="mb-3">
@@ -29,20 +27,20 @@
                 <span asp-validation-for="UzmanlikAlani" class="text-danger"></span>
             </div>
 
-            <div class="mb-3">
-                <label class="form-label fw-semibold">Verdiği Hizmetler</label>
-                <div class="border rounded p-2">
-                    @foreach (var hizmet in hizmetler)
-                    {
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="secilenHizmetler" value="@hizmet.Id"
-                                   id="hizmet_@hizmet.Id" @(secilenIds.Contains(hizmet.Id) ? "checked" : "") />
-                            <label class="form-check-label" for="hizmet_@hizmet.Id">@hizmet.Ad (@hizmet.SureDakika dk)</label>
-                        </div>
-                    }
-                </div>
-            </div>
+            <partial name="_HizmetSecimi" />
 
+            @if (ViewBag.HesapGerekli == true)
+            {
+                <fieldset class="border p-3 mb-3">
+                    <legend class="fs-6">Bu hekim için yeni giriş hesabı oluşturun</legend>
+                    <label for="email">E-posta</label>
+                    <input required type="email" id="email" name="email" value="@ViewBag.Email" maxlength="256" class="form-control" />
+                    @Html.ValidationMessage("email", null, new { @class = "text-danger" })
+                    <label for="sifre">Yeni şifre</label>
+                    <input required type="password" id="sifre" name="sifre" minlength="3" autocomplete="new-password" class="form-control" />
+                    @Html.ValidationMessage("sifre", null, new { @class = "text-danger" })
+                </fieldset>
+            }
             <button type="submit" class="btn btn-warning">Güncelle</button>
             <a asp-action="Index" class="btn btn-secondary">İptal</a>
         </form>
@@ -51,4 +49,5 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <partial name="_FormDogrulama" />
 }

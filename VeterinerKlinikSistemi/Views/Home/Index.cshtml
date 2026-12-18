@@ -199,10 +199,10 @@
 
                             <div class="mt-3">
                                 <div class="small fw-semibold text-muted mb-1">Verdiği Hizmetler:</div>
-                                @if (vet.Hizmetler.Any())
+                                @if (vet.Hizmetler.Any(h => h.KlinikId == vet.KlinikId))
                                 {
                                     <div class="d-flex flex-wrap gap-1">
-                                        @foreach (var h in vet.Hizmetler)
+                                        @foreach (var h in vet.Hizmetler.Where(h => h.KlinikId == vet.KlinikId))
                                         {
                                             <span class="badge bg-light text-dark border">@h.Ad</span>
                                         }

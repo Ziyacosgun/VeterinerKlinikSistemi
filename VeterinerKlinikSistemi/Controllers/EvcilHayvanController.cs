@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using VeterinerKlinikSistemi.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -98,14 +99,31 @@ namespace VeterinerKlinikSistemi.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Sil(int id)
         {
+            await using var islem = await _baglam.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var kullaniciId = _kullaniciYoneticisi.GetUserId(User);
             var hayvan = await _baglam.EvcilHayvanlar
                 .FirstOrDefaultAsync(e => e.Id == id && e.SahipId == kullaniciId);
 
             if (hayvan == null) return NotFound();
 
-            _baglam.EvcilHayvanlar.Remove(hayvan);
-            await _baglam.SaveChangesAsync();
+            if (await _baglam.Randevular.AnyAsync(r => r.EvcilHayvanId == id) ||
+                await _baglam.AsiKayitlari.AnyAsync(a => a.EvcilHayvanId == id))
+            {
+                TempData["Hata"] = "Aşı veya randevu kaydı bulunan hayvan silinemez.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                _baglam.EvcilHayvanlar.Remove(hayvan);
+                await _baglam.SaveChangesAsync();
+                await islem.CommitAsync();
+            }
+            catch (DbUpdateException)
+            {
+                TempData["Hata"] = "Kayıt silinemedi. Bağlı kayıtları kontrol edip tekrar deneyin.";
+                return RedirectToAction(nameof(Index));
+            }
             TempData["Basari"] = "Evcil hayvan kaydı silindi.";
             return RedirectToAction(nameof(Index));
         }

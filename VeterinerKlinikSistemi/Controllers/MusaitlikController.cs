@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using VeterinerKlinikSistemi.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -118,6 +119,7 @@ namespace VeterinerKlinikSistemi.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Ekle([Bind("VeterinerId,Gun,BaslangicSaati,BitisSaati")] VeterinerMusaitlik musaitlik)
         {
+            await using var islem = await _baglam.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             await MusaitlikDogrulaAsync(musaitlik, guncellemeMi: false);
 
             if (!ModelState.IsValid)
@@ -128,6 +130,7 @@ namespace VeterinerKlinikSistemi.Controllers
 
             _baglam.VeterinerMusaitlikleri.Add(musaitlik);
             await _baglam.SaveChangesAsync();
+            await islem.CommitAsync();
             TempData["Basari"] = "Müsaitlik saati başarıyla eklendi.";
             return RedirectToAction(nameof(Index));
         }
@@ -146,7 +149,13 @@ namespace VeterinerKlinikSistemi.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Duzenle([Bind("Id,VeterinerId,Gun,BaslangicSaati,BitisSaati")] VeterinerMusaitlik musaitlik)
         {
+            await using var islem = await _baglam.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var eski = await _baglam.VeterinerMusaitlikleri.AsNoTracking()
+                .FirstOrDefaultAsync(m => m.Id == musaitlik.Id);
+            if (eski == null) return NotFound();
             await MusaitlikDogrulaAsync(musaitlik, guncellemeMi: true);
+            if (ModelState.IsValid && await KlinikKurallari.RandevuAciktaKalirMiAsync(_baglam, eski, musaitlik))
+                ModelState.AddModelError("", "Bu değişiklik aktif bir randevuyu çalışma saatleri dışında bırakır.");
 
             if (!ModelState.IsValid)
             {
@@ -156,6 +165,7 @@ namespace VeterinerKlinikSistemi.Controllers
 
             _baglam.VeterinerMusaitlikleri.Update(musaitlik);
             await _baglam.SaveChangesAsync();
+            await islem.CommitAsync();
             TempData["Basari"] = "Müsaitlik saati güncellendi.";
             return RedirectToAction(nameof(Index));
         }
@@ -164,11 +174,27 @@ namespace VeterinerKlinikSistemi.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Sil(int id)
         {
+            await using var islem = await _baglam.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var musaitlik = await _baglam.VeterinerMusaitlikleri.FindAsync(id);
             if (musaitlik == null) return NotFound();
 
-            _baglam.VeterinerMusaitlikleri.Remove(musaitlik);
-            await _baglam.SaveChangesAsync();
+            if (await KlinikKurallari.RandevuAciktaKalirMiAsync(_baglam, musaitlik, null))
+            {
+                TempData["Hata"] = "Bu saat aralığında aktif bir randevu var. Müsaitlik silinemedi.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                _baglam.VeterinerMusaitlikleri.Remove(musaitlik);
+                await _baglam.SaveChangesAsync();
+                await islem.CommitAsync();
+            }
+            catch (DbUpdateException)
+            {
+                TempData["Hata"] = "Kayıt silinemedi. Bağlı kayıtları kontrol edip tekrar deneyin.";
+                return RedirectToAction(nameof(Index));
+            }
             TempData["Basari"] = "Müsaitlik saati silindi.";
             return RedirectToAction(nameof(Index));
         }

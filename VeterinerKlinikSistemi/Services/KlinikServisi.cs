@@ -17,7 +17,7 @@ namespace VeterinerKlinikSistemi.Services
         // 1. LINQ ile uzmanlık alanına ve hizmete göre veteriner filtreleme
         public async Task<List<VeterinerDto>> VeterinerleriGetirAsync(string? uzmanlik = null, int? hizmetId = null)
         {
-            var sorgu = _baglam.Veterinerler
+            var sorgu = (hizmetId.HasValue ? _baglam.RandevuHekimleri() : _baglam.Veterinerler.AsQueryable())
                 .Include(v => v.Klinik)
                 .Include(v => v.Hizmetler)
                 .AsQueryable();
@@ -30,7 +30,7 @@ namespace VeterinerKlinikSistemi.Services
 
             if (hizmetId.HasValue)
             {
-                sorgu = sorgu.Where(v => v.Hizmetler.Any(h => h.Id == hizmetId.Value));
+                sorgu = sorgu.Where(v => v.Hizmetler.Any(h => h.Id == hizmetId.Value && h.KlinikId == v.KlinikId));
             }
 
             return await sorgu
@@ -41,7 +41,7 @@ namespace VeterinerKlinikSistemi.Services
                     AdSoyad = v.AdSoyad,
                     UzmanlikAlani = v.UzmanlikAlani,
                     KlinikAdi = v.Klinik != null ? v.Klinik.Ad : string.Empty,
-                    Hizmetler = v.Hizmetler.Select(h => h.Ad).ToList()
+                    Hizmetler = v.Hizmetler.Where(h => h.KlinikId == v.KlinikId).Select(h => h.Ad).ToList()
                 })
                 .ToListAsync();
         }
@@ -60,12 +60,14 @@ namespace VeterinerKlinikSistemi.Services
                 return (false, "Geçmiş bir tarih için uygun saat sorgulanamaz.", new List<UygunSaatSlotDto>());
             }
 
+            if (hizmet.SureDakika < 5 || hizmet.SureDakika > 480)
+                return (false, "Geçersiz hizmet süresi.", new List<UygunSaatSlotDto>());
             var gun = tarih.DayOfWeek;
 
-            var veterinerler = await _baglam.Veterinerler
+            var veterinerler = await _baglam.RandevuHekimleri()
                 .Include(v => v.Klinik)
                 .Include(v => v.Musaitlikler)
-                .Where(v => v.Hizmetler.Any(h => h.Id == hizmetId))
+                .Where(v => v.KlinikId == hizmet.KlinikId && v.Hizmetler.Any(h => h.Id == hizmetId))
                 .ToListAsync();
 
             var veterinerIdListesi = veterinerler.Select(v => v.Id).ToList();
@@ -91,10 +93,14 @@ namespace VeterinerKlinikSistemi.Services
 
                 foreach (var aralik in gunlukCalisma)
                 {
-                    var mevcutSaat = aralik.BaslangicSaati;
+                    if (vet.Klinik == null) continue;
+                    var mevcutSaat = aralik.BaslangicSaati < vet.Klinik.AcilisSaati
+                        ? vet.Klinik.AcilisSaati : aralik.BaslangicSaati;
+                    var sonSaat = aralik.BitisSaati > vet.Klinik.KapanisSaati
+                        ? vet.Klinik.KapanisSaati : aralik.BitisSaati;
                     var hizmetSuresi = TimeSpan.FromMinutes(hizmet.SureDakika);
 
-                    while (mevcutSaat + hizmetSuresi <= aralik.BitisSaati)
+                    while (mevcutSaat + hizmetSuresi <= sonSaat)
                     {
                         var slotBaslangic = tarih.Date.Add(mevcutSaat);
                         var slotBitis = slotBaslangic.AddMinutes(hizmet.SureDakika);
@@ -175,7 +181,7 @@ namespace VeterinerKlinikSistemi.Services
                 return (false, "Geçersiz hizmet seçimi.", null);
             }
 
-            var veteriner = await _baglam.Veterinerler
+            var veteriner = await _baglam.RandevuHekimleri()
                 .Include(v => v.Klinik)
                 .Include(v => v.Hizmetler)
                 .FirstOrDefaultAsync(v => v.Id == veterinerId);
@@ -192,7 +198,7 @@ namespace VeterinerKlinikSistemi.Services
 
             if (veteriner.Klinik == null || veteriner.KlinikId != hizmet.KlinikId)
                 return (false, "Hekim ve hizmet aynı klinikte olmalıdır.", null);
-            if (hizmet.SureDakika <= 0 || hizmet.SureDakika > 480 ||
+            if (hizmet.SureDakika < 5 || hizmet.SureDakika > 480 ||
                 randevuTarihi > DateTime.MaxValue.AddMinutes(-hizmet.SureDakika))
                 return (false, "Geçersiz tarih veya hizmet süresi.", null);
 
